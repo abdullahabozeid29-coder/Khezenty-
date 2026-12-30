@@ -491,8 +491,8 @@ function guard(manager=false){
  return true;
 }
 function dialogOpen(title,body){
- if($('dialog').open)$('dialog').close();
- $('dialog').innerHTML='<div class="dialog-head"><h2>'+title+'</h2><button class="close" data-action="close" aria-label="إغلاق">×</button></div>'+body;$('dialog').showModal();
+ const alreadyOpen=$('dialog').open;
+ $('dialog').innerHTML='<div class="dialog-head"><h2>'+title+'</h2><button class="close" data-action="close" aria-label="إغلاق">×</button></div>'+body;if(!alreadyOpen)$('dialog').showModal();
 }
 const field=(label,input,full=false)=>'<div class="field '+(full?'full':'')+'"><label>'+label+'</label>'+input+'</div>';
 const formFoot=(label='حفظ')=>'<div id="formError" class="message error hidden" role="alert"></div><div class="form-foot"><button type="button" class="btn secondary" data-action="close">إلغاء</button><button type="submit" class="btn">'+label+'</button></div>';
@@ -511,7 +511,7 @@ function txForm(type='income',id='',wallet=''){
  const dest=boxes.filter(b=>b.id!==origin).find(b=>/الخز[ي]?نة\s*الرئيسية/.test(b.name))?.id||boxes.find(b=>b.id!==origin)?.id;
  const typeSelect='<select name="type" id="movementType"><option value="income">إيراد</option><option value="expense">مصروف</option>'+(!old&&boxes.length>1?'<option value="transfer">تحويل</option>':'')+'</select>';
  dialogOpen(old?'تعديل حركة مالية':'تسجيل حركة مالية','<form id="txForm" data-id="'+esc(id)+'"><div class="form-grid">'+field('نوع الحركة',typeSelect,true)+field(type==='transfer'?'من خزينة':'الخزينة','<select name="cashbox" id="origin" '+(old?'disabled':'')+'>'+walletOptions(origin)+'</select>',type!=='transfer')+
- (type==='transfer'?field('إلى خزينة','<select name="to" id="destination">'+walletOptions(dest)+'</select>'):'')+
+ (type==='transfer'?field('إلى خزينة','<select name="to" id="destination">'+boxes.filter(b=>b.id!==origin).map(b=>'<option value="'+esc(b.id)+'" '+(b.id===dest?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>'):'')+
  field('المبلغ (ج.م)','<input name="amount" type="number" step=".01" min=".01" max="999999999" required value="'+esc(old?.amount||'')+'" placeholder="0.00">')+
  field('التاريخ','<input name="date" type="date" required value="'+esc(old?.transaction_date||today())+'">')+
  (type!=='transfer'?field('التصنيف','<input name="category" list="categoryList" maxlength="100" value="'+esc(old?.category||'')+'" placeholder="اختر أو اكتب بندًا"><datalist id="categoryList">'+(type==='income'?['مبيعات','تحصيل عملاء','خدمات','سداد نقدي عميل','سحب نقدي مورد','وارد موظف','وارد الشركاء','رصيد افتتاحي','أخرى']:['مشتريات','مرتبات وأجور','إيجار','مواصلات','صيانة','مصروفات إدارية','سداد نقدي مورد','سداد نقدي موظف','سحب نقدي عميل','مسحوبات الشركاء','عهدة نقدية','أخرى']).map(n=>'<option value="'+n+'">').join('')+'</datalist>')+field('رقم المستند','<input name="document" maxlength="100" value="'+esc(old?.document_no||'')+'" placeholder="اختياري">'):'')+
