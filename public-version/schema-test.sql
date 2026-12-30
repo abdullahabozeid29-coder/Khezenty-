@@ -36,9 +36,20 @@ begin
   t := public.kp_create_transfer(a,b,40,current_date,'test transfer');
   perform public.kp_create_transfer(b,c,10,current_date,'test transfer');
   perform public.kp_create_transfer(c,a,5,current_date,'test transfer');
+  perform public.kp_create_transfer(b,a,3,current_date,'test transfer');
+  perform public.kp_create_transfer(c,b,2,current_date,'test transfer');
+  perform public.kp_create_transfer(a,c,4,current_date,'test transfer');
   if (select count(*) from public.kp_cash_transactions where transfer_id=t)<>2
     or (select sum(case when type='income' then amount else -amount end) from public.kp_cash_transactions)<>120
-    or (select sum(case when type='income' then amount else -amount end) from public.kp_cash_transactions where cashbox_id=a)<>85
+    or (select count(*) from public.kp_cash_transactions where transfer_id is not null)<>12
+    or (select count(distinct transfer_id) from public.kp_cash_transactions)<>6
+    or exists (
+      select 1 from public.kp_cash_transactions where transfer_id is not null
+      group by transfer_id having count(*)<>2 or sum(case when type='income' then amount else -amount end)<>0
+    )
+    or (select sum(case when type='income' then amount else -amount end) from public.kp_cash_transactions where cashbox_id=a)<>84
+    or (select sum(case when type='income' then amount else -amount end) from public.kp_cash_transactions where cashbox_id=b)<>29
+    or (select sum(case when type='income' then amount else -amount end) from public.kp_cash_transactions where cashbox_id=c)<>7
     then raise exception 'Transfer invariant failed'; end if;
   begin
     perform public.kp_create_transfer(a,b,999,current_date,'too much');
