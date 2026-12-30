@@ -75,5 +75,28 @@ function makeContext(config,signupSession=null){
  }
  assert.equal(t.run('net([{amount:50,type:"income",transfer_id:"T"},{amount:50,type:"expense",transfer_id:"T"}])'),0);
  assert(!/sb_publishable__Y2nXXNfGviRCExkLy0Nrg_q3WQgHtj/.test(html));
+ // Exercise the real submitTx handler with fake ledger rows and mocked RPC.
+ t.ctx.FormData=class {constructor(f){this.values=f.values}get(name){return this.values[name]??null}};
+ t.run("ready=true; lastError=''; refreshing=false; profile={role:'manager'}; refresh=async()=>true; transactions=boxes.map(b=>({cashbox_id:b.id,type:'income',amount:100}));");
+ const submit=(from,to,amount)=>{
+  t.ctx.testForm={dataset:{id:''},values:{type:'transfer',amount:String(amount),date:'2026-01-01',cashbox:from,to,description:'اختبار'}};
+  return t.run('submitTx(testForm)');
+ };
+ const transfers=()=>t.calls.filter(c=>c[0]==='rpc'&&c[1]==='kp_create_transfer');
+ for(const from of ['a','b','c'])for(const to of ['a','b','c'])if(from!==to){
+  await submit(from,to,12.34);
+  assert.equal(transfers().at(-1)[2].p_from_cashbox,from);
+  assert.equal(transfers().at(-1)[2].p_to_cashbox,to);
+  assert.equal(transfers().at(-1)[2].p_amount,12.34);
+  assert.equal(transfers().at(-1)[2].p_date,'2026-01-01');
+  assert.equal(transfers().at(-1)[2].p_description,'اختبار');
+ }
+ assert.equal(transfers().length,6);
+ await submit('a','a',1);
+ await submit('a','b',101);
+ await submit('a','b',0);
+ await submit('a','foreign',1);
+ assert.equal(transfers().length,6);
+ console.log('PASS: all six submit directions with exact RPC payload; invalid, foreign, same-box and insufficient-balance submissions rejected.');
  console.log('PASS: fail-closed configuration, independent auth, signup validation and redirect, isolated table reads, empty boxes, six menu directions, transfer net.');
 })().catch(e=>{console.error(e);process.exitCode=1});
