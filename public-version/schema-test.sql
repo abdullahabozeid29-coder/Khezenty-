@@ -54,15 +54,21 @@ begin
   begin
     perform public.kp_create_transfer(a,b,999,current_date,'too much');
     raise exception 'Expected insufficient balance error' using errcode='XX000';
-  exception when raise_exception then null; end;
+  exception when raise_exception then
+    if SQLERRM <> 'الرصيد غير كافٍ.' then raise; end if;
+  end;
   begin
     perform public.kp_create_transfer(a,a,1,current_date,'same box');
     raise exception 'Expected same-box error' using errcode='XX000';
-  exception when raise_exception then null; end;
+  exception when raise_exception then
+    if SQLERRM <> 'بيانات التحويل غير صالحة.' then raise; end if;
+  end;
   begin
     perform public.kp_delete_movement(added);
     raise exception 'Expected negative balance error on deletion' using errcode='XX000';
-  exception when raise_exception then null; end;
+  exception when raise_exception then
+    if SQLERRM <> 'حذف الحركة يؤدي إلى رصيد سالب.' then raise; end if;
+  end;
   if not exists(select 1 from public.kp_cash_audit_log) then raise exception 'Audit not populated'; end if;
 end $$;
 
@@ -102,4 +108,6 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- This row is returned only if all preceding assertions succeed.
+select 'PASS: 3 empty boxes, 6 transfers, balance, account isolation, anonymous denial' as test_result;
 rollback;
