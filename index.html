@@ -471,7 +471,7 @@ async function sweepDialog(){
 }
 function settings(){
  return pageHead('الإعدادات','الاتصال بالحساب وإدارة نسخ التقارير.')+'<section class="panel">'+rowHead('حساب الشركة')+
- '<div class="setting-row"><div><b>البريد الإلكتروني</b><p class="muted">'+esc(user.email)+'</p></div><span>'+esc(profile.role==='manager'?'مدير':'مدخل بيانات')+'</span></div><div class="setting-row"><div><b>المشروع السحابي</b><p class="muted">khezenty • Supabase</p></div><span>'+ (lastError?'غير متزامن':'متصل')+'</span></div><div class="setting-row"><div><b>تصدير جميع الحركات</b><p class="muted">CSV مناسب للفتح في Excel.</p></div>'+btn('تحميل','export-all','secondary')+'</div><div class="setting-row"><div><b>نسخة بيانات للقراءة والاحتفاظ</b><p class="muted">JSON للخزن والحركات التي يمكنك الوصول إليها. لا يستبدل النسخ الاحتياطي الكامل لقاعدة البيانات.</p></div>'+btn('تحميل','backup','secondary')+'</div></section><section class="panel">'+rowHead('المزامنة')+'<p class="muted">يتم تحديث بيانات الشركة تلقائيًا كل ٣٠ ثانية أثناء فتح البرنامج، وبعد عمليات الحفظ. عند العمل على أكثر من جهاز، استخدم حسابك الحالي في كل جهاز. لا يتم حفظ حركات جديدة دون اتصال. صلاحيات المستخدم تعتمد على قاعدة البيانات الحالية.</p></section>';
+ '<div class="setting-row"><div><b>البريد الإلكتروني</b><p class="muted">'+esc(user.email)+'</p></div><span>'+esc(profile.role==='manager'?'مدير':'مدخل بيانات')+'</span></div><div class="setting-row"><div><b>كلمة المرور</b><p class="muted">تغيير كلمة مرور حسابك الحالي.</p></div>'+btn('تغيير كلمة المرور','change-password','secondary')+'</div><div class="setting-row"><div><b>المشروع السحابي</b><p class="muted">khezenty • Supabase</p></div><span>'+ (lastError?'غير متزامن':'متصل')+'</span></div><div class="setting-row"><div><b>تصدير جميع الحركات</b><p class="muted">CSV مناسب للفتح في Excel.</p></div>'+btn('تحميل','export-all','secondary')+'</div><div class="setting-row"><div><b>نسخة بيانات للقراءة والاحتفاظ</b><p class="muted">JSON للخزن والحركات التي يمكنك الوصول إليها. لا يستبدل النسخ الاحتياطي الكامل لقاعدة البيانات.</p></div>'+btn('تحميل','backup','secondary')+'</div></section><section class="panel">'+rowHead('المزامنة')+'<p class="muted">يتم تحديث بيانات الشركة تلقائيًا كل ٣٠ ثانية أثناء فتح البرنامج، وبعد عمليات الحفظ. عند العمل على أكثر من جهاز، استخدم حسابك الحالي في كل جهاز. لا يتم حفظ حركات جديدة دون اتصال. صلاحيات المستخدم تعتمد على قاعدة البيانات الحالية.</p></section>';
 }
 function render(){
  if(!ready)return;
@@ -524,6 +524,25 @@ function fillDestination(previous=''){
  d.innerHTML=choices.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
  if(choices.some(b=>b.id===previous))d.value=previous;
  else {const main=choices.find(b=>/الخز[ي]?نة\s*الرئيسية/.test(b.name));if(main)d.value=main.id}
+}
+function passwordForm(){
+ if(!ready||!user)return;
+ dialogOpen('تغيير كلمة المرور','<form id="passwordForm"><div class="form-grid">'+field('كلمة المرور الحالية','<input type="password" name="current" autocomplete="current-password" required>',true)+field('كلمة المرور الجديدة','<input type="password" name="next" autocomplete="new-password" minlength="8" required>',true)+field('تأكيد كلمة المرور الجديدة','<input type="password" name="confirm" autocomplete="new-password" minlength="8" required>',true)+'</div>'+formFoot('تغيير كلمة المرور')+'</form>');
+}
+async function submitPassword(f){
+ if(mutating||!ready||!user)return;
+ const d=new FormData(f),current=d.get('current'),next=d.get('next'),confirmation=d.get('confirm');
+ if(next.length<8)return formError('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.');
+ if(next!==confirmation)return formError('تأكيد كلمة المرور غير مطابق.');
+ if(current===next)return formError('اختر كلمة مرور مختلفة عن الحالية.');
+ const submit=f.querySelector('[type="submit"]');submit.disabled=true;mutating=true;
+ try{
+ const auth=await db.auth.signInWithPassword({email:user.email,password:current});
+ if(auth.error)throw new Error('تعذر التحقق من كلمة المرور الحالية. تأكد منها وحاول مجددًا.');
+ const result=await db.auth.updateUser({password:next});
+ if(result.error)throw new Error('تعذر تغيير كلمة المرور. حاول مرة أخرى أو راجع إعدادات الحساب.');
+ f.reset();closeDialog();toast('تم تغيير كلمة المرور بنجاح.');
+ }catch(e){formError(failMessage(e))}finally{mutating=false;submit.disabled=false;}
 }
 async function perform(write,success){
  if(mutating)return;setBusy(true);
@@ -798,7 +817,7 @@ $('loginForm').addEventListener('submit',async e=>{
  catch(e){showAuthError(failMessage(e))}
  finally{$('loginBtn').disabled=false}
 });
-document.addEventListener('submit',e=>{if(e.target.id==='boxForm'){e.preventDefault();submitBox(e.target)}else if(e.target.id==='txForm'){e.preventDefault();submitTx(e.target)}});
+document.addEventListener('submit',e=>{if(e.target.id==='passwordForm'){e.preventDefault();submitPassword(e.target)}else if(e.target.id==='boxForm'){e.preventDefault();submitBox(e.target)}else if(e.target.id==='txForm'){e.preventDefault();submitTx(e.target)}});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.view){go(b.dataset.view);return}
@@ -806,6 +825,7 @@ document.addEventListener('click',async e=>{
  switch(a){
  case 'close':if(!mutating)closeDialog();break;
  case 'refresh':await refresh({audit:true});break;
+ case 'change-password':passwordForm();break;
  case 'logout':try{await unwrap(db.auth.signOut());clearSession();toast('تم تسجيل الخروج.')}catch(e){toast(failMessage(e))}break;
  case 'new-box':boxForm();break;
  case 'edit-box':boxForm(id);break;
