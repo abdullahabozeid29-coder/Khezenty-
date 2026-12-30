@@ -187,7 +187,7 @@ function showAuthError(msg){$('authMessage').textContent=msg;$('authMessage').cl
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),5000)}
 function status(msg,warn=false){$('syncStatus').textContent=msg;$('syncStatus').classList.toggle('warn',warn)}
 function setBusy(b){mutating=b;if($('dialog').open){$('dialog').querySelectorAll('button').forEach(x=>x.disabled=b)}}
-function closeDialog(){if($('dialog').open)$('dialog').close()}
+function closeDialog(){if($('dialog').open){$('passwordForm')?.reset();$('dialog').close()}}
 function revealApp(){
   $('loginPage').classList.add('hidden');$('shell').classList.remove('hidden');
   $('userLabel').textContent=profile?.display_name||user.email||'المستخدم';
@@ -530,19 +530,22 @@ function passwordForm(){
  dialogOpen('تغيير كلمة المرور','<form id="passwordForm"><div class="form-grid">'+field('كلمة المرور الحالية','<input type="password" name="current" autocomplete="current-password" required>',true)+field('كلمة المرور الجديدة','<input type="password" name="next" autocomplete="new-password" minlength="8" required>',true)+field('تأكيد كلمة المرور الجديدة','<input type="password" name="confirm" autocomplete="new-password" minlength="8" required>',true)+'</div>'+formFoot('تغيير كلمة المرور')+'</form>');
 }
 async function submitPassword(f){
- if(mutating||!ready||!user)return;
- const d=new FormData(f),current=d.get('current'),next=d.get('next'),confirmation=d.get('confirm');
+ if(mutating||!ready||!user||!db)return;
+ const account=user,sessionEpoch=epoch;
+ const d=new FormData(f),current=String(d.get('current')||''),next=String(d.get('next')||''),confirmation=String(d.get('confirm')||'');
+ if(!current)return formError('أدخل كلمة المرور الحالية.');
  if(next.length<8)return formError('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.');
  if(next!==confirmation)return formError('تأكيد كلمة المرور غير مطابق.');
  if(current===next)return formError('اختر كلمة مرور مختلفة عن الحالية.');
- const submit=f.querySelector('[type="submit"]');submit.disabled=true;mutating=true;
+ setBusy(true);
  try{
- const auth=await db.auth.signInWithPassword({email:user.email,password:current});
+ const auth=await db.auth.signInWithPassword({email:account.email,password:current});
  if(auth.error)throw new Error('تعذر التحقق من كلمة المرور الحالية. تأكد منها وحاول مجددًا.');
+ if(sessionEpoch!==epoch||user?.id!==account.id||auth.data?.user?.id!==account.id)throw new Error('تغيرت جلسة الحساب. أعد تسجيل الدخول وحاول مرة أخرى.');
  const result=await db.auth.updateUser({password:next});
  if(result.error)throw new Error('تعذر تغيير كلمة المرور. حاول مرة أخرى أو راجع إعدادات الحساب.');
  f.reset();closeDialog();toast('تم تغيير كلمة المرور بنجاح.');
- }catch(e){formError(failMessage(e))}finally{mutating=false;submit.disabled=false;}
+ }catch(e){if(sessionEpoch===epoch)formError(failMessage(e))}finally{if(sessionEpoch===epoch)setBusy(false)}
 }
 async function perform(write,success){
  if(mutating)return;setBusy(true);
@@ -869,7 +872,7 @@ document.addEventListener('change',e=>{
    const nf=$('txForm');if(nf){for(const k of ['amount','date','description','document','category']){if(nf.elements[k]&&d.get(k)!=null)nf.elements[k].value=d.get(k)}}
  }
 });
-$('dialog').addEventListener('cancel',e=>{if(mutating)e.preventDefault()});
+$('dialog').addEventListener('cancel',e=>{if(mutating)e.preventDefault();else $('passwordForm')?.reset()});
 if(db){
  db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearSession()});
  db.auth.getSession().then(async({data,error})=>{if(error)showAuthError(failMessage(error));else if(data.session)await begin(data.session.user)}).catch(e=>showAuthError(failMessage(e)));
