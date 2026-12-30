@@ -37,6 +37,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px Tahoma,Arial,sans-
 dialog{border:0;border-radius:17px;padding:22px;max-width:calc(100% - 28px);width:560px;color:var(--ink);max-height:93vh;overflow:auto;box-shadow:0 14px 70px #10253e40}dialog::backdrop{background:#14284188;backdrop-filter:blur(3px)}.dialog-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px}.dialog-head h2{font-size:19px}.close{border-radius:8px;background:#f1f4f8;color:var(--muted);font-size:20px;padding:5px 10px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.full{grid-column:1/-1}.form-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:21px}.toast{position:fixed;bottom:20px;left:20px;background:#152b46;color:white;padding:13px 18px;max-width:calc(100% - 40px);border-radius:10px;box-shadow:0 8px 25px #14284130;z-index:50;line-height:1.8;font-size:12px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px 0;border-bottom:1px solid var(--line)}.setting-row:last-child{border-bottom:none}
 @media(max-width:1080px){.sidebar{width:194px}.content{padding:19px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.login-page{grid-template-columns:1fr}.login-hero{padding:26px 25px}.login-hero .brand{margin-bottom:22px}.login-hero h1{font-size:24px}.hero-preview{display:none}.login-hero .lead{font-size:12px;margin-top:8px}.login-panel{padding:28px 22px}.shell{display:block}.sidebar{width:100%;height:auto;position:sticky;top:0;z-index:10;padding:8px 10px}.sidebar .brand{margin-bottom:8px}.logo{width:34px;height:34px;font-size:18px}.brand b{font-size:16px}.brand small{display:none}.nav{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:3px}.nav button{padding:9px 10px;font-size:11px;gap:5px}.nav span{font-size:14px;width:auto}.side-end{display:none}.topbar{padding:10px 13px;gap:8px;min-height:54px}.topbar b{font-size:11px}.topbar .muted{font-size:10px}.status{font-size:9px;padding:6px 8px}.content{padding:16px 12px}.page-head h1{font-size:22px}.page-head{margin-bottom:17px}.two{grid-template-columns:1fr;gap:12px}.wallet-grid{grid-template-columns:1fr}.summary{gap:9px}.stat{padding:12px}.stat .st{font-size:10px;margin-bottom:8px}.stat .ico{width:27px;height:27px;font-size:16px}.stat strong{font-size:17px}.stat .muted{font-size:9px}.panel{padding:14px}.chart{height:140px}.btn{padding:10px 12px;font-size:11px}.filters{gap:8px}.filters>*{min-width:110px}.setting-row{align-items:flex-start}.setting-row .btn{flex-shrink:0}}
 @media print{.sidebar,.topbar,.actions,.link,.filters,.btn,.toast,dialog{display:none!important}.shell{display:block}body{background:white}.content{padding:0}.panel,.stat{box-shadow:none;break-inside:avoid}.summary{grid-template-columns:repeat(4,1fr)}.stat.primary{background:white;color:var(--ink);border:1px solid var(--line)}.stat.primary .st,.stat.primary .muted{color:var(--muted)}.table-wrap{overflow:visible}table{white-space:normal}}
+/* فلاتر سريعة وملخصات قراءة واضحة على الشاشات الصغيرة. */
+.period-buttons{margin:12px 0 4px;flex-wrap:wrap;gap:6px}
+.filter-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}
+.filter-totals>div{background:#f4f7fb;border:1px solid #e2e9f2;border-radius:9px;padding:10px;min-width:0}
+.filter-totals span{display:block;color:var(--muted);font-size:11px;line-height:1.6;margin-bottom:5px}
+.filter-totals strong{display:block;font-size:15px;overflow-wrap:anywhere;line-height:1.5}
+.integrity-status{border-radius:9px;padding:11px 13px;font-weight:bold;line-height:1.6;margin-bottom:8px}
+.integrity-status.clean{color:#13775b;background:#ebf8f2}
+.integrity-status.review{color:#8e621d;background:#fff7e7}
+.integrity-detail{display:block;min-width:180px;max-width:420px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:700px){.filter-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-totals strong{font-size:13px}.period-buttons .btn{padding:8px 10px}.integrity-detail{min-width:160px}}
 /* Full-screen export/print surface, independent of the dashboard and modal viewer. */
 body.export-open{overflow:hidden}
 #exportPanel{position:fixed;inset:0;z-index:70;background:#eef2f7;overflow:auto;overscroll-behavior:contain;padding:0 16px 28px}
@@ -274,11 +285,11 @@ function miniWallets(){
 function walletOptions(selected,all=false){
  return (all?'<option value="all">جميع الخزن</option>':'')+boxes.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===selected?'selected':'')+'>'+esc(b.name)+'</option>').join('');
 }
-function table(rows,editable=false){
+function table(rows,editable=false,running=null){
   if(!rows.length)return empty('لا توجد حركات مالية','أضف حركة أو غيّر الفترة وخيارات البحث.');
-  return '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المستند</th><th>النوع</th><th>الخزينة</th><th>البند والبيان</th><th>المبلغ</th>'+(editable?'<th>الإجراءات</th>':'')+'</tr></thead><tbody>'+sortRows(rows).map(t=>{
+  return '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المستند</th><th>النوع</th><th>الخزينة</th><th>البند والبيان</th><th>المبلغ</th>'+(running?'<th>الرصيد بعد الحركة</th>':'')+(editable?'<th>الإجراءات</th>':'')+'</tr></thead><tbody>'+(running?sortRows(rows).reverse():sortRows(rows)).map(t=>{
     const attrs='data-id="'+esc(t.id)+'"';
-    return '<tr><td>'+esc(dateText(t.transaction_date))+'</td><td>'+esc(t.document_no||'—')+'</td><td><span class="tag '+(isTransfer(t)?'transfer':t.type)+'">'+movementLabel(t)+'</span></td><td>'+esc(boxName(t.cashbox_id))+'</td><td class="desc">'+esc(t.category||'—')+'<div class="muted">'+esc(t.description||'')+'</div></td><td class="number '+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+' '+money(amount(t))+'</td>'+(editable?'<td><div class="actions">'+(isManager()&&!isTransfer(t)?btn('تعديل','edit-tx','secondary sm',attrs)+btn('حذف','delete-tx','danger sm',attrs):'')+btn('السند','voucher','soft sm',attrs)+'</div></td>':'')+'</tr>'
+    return '<tr><td>'+esc(dateText(t.transaction_date))+'</td><td>'+esc(t.document_no||'—')+'</td><td><span class="tag '+(isTransfer(t)?'transfer':t.type)+'">'+movementLabel(t)+'</span></td><td>'+esc(boxName(t.cashbox_id))+'</td><td class="desc">'+esc(t.category||'—')+'<div class="muted">'+esc(t.description||'')+'</div></td><td class="number '+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+' '+money(amount(t))+'</td>'+(running?'<td class="number '+(running.get(t.id)<0?'negative':'')+'">'+money(running.get(t.id))+'</td>':'')+(editable?'<td><div class="actions">'+(isManager()&&!isTransfer(t)?btn('تعديل','edit-tx','secondary sm',attrs)+btn('حذف','delete-tx','danger sm',attrs):'')+btn('السند','voucher','soft sm',attrs)+'</div></td>':'')+'</tr>'
   }).join('')+'</tbody></table></div>';
 }
 function categories(rows,type){
@@ -287,7 +298,7 @@ function categories(rows,type){
  return [...map].sort((a,b)=>b[1]-a[1]).map(([n,v])=>'<div class="category-row"><div class="category-label"><span>'+esc(n)+' • '+Math.round(v/total*100)+'%</span><strong>'+money(v)+'</strong></div><div class="meter '+(type==='income'?'in':'')+'"><div style="width:'+Math.max(0,Math.min(100,v/total*100))+'%"></div></div></div>').join('');
 }
 function home(){
- return pageHead('لوحة التحكم','تابع حركة الشركة وأرصدة خزنِك.',monthControl()+btn('＋ حركة جديدة','new-tx','',boxes.length?'':'disabled'))+summary()+
+ return pageHead('لوحة التحكم','تابع حركة الشركة وأرصدة خزنِك.',monthControl()+btn('＋ حركة جديدة','new-tx','',boxes.length?'':'disabled')+btn('⇄ تحويل','new-tx','secondary','data-type="transfer" '+(boxes.length>1?'':'disabled')))+summary()+(isManager()?integrityTeaser():'')+
  '<div class="two"><section class="panel">'+rowHead('الإيرادات والمصروفات • ٦ أشهر')+chart()+'</section><section class="panel">'+rowHead('أرصدة الخزن','<button class="link" data-view="wallets">كل الخزن</button>')+miniWallets()+(isManager()?'<div style="margin-top:13px">'+btn('＋ إضافة خزينة','new-box','soft')+'</div>':'')+'</section></div>'+
  '<div class="two"><section class="panel">'+rowHead('آخر الحركات','<button class="link" data-view="transactions">كل الحركات</button>')+table(monthRows(month).slice(0,5))+'</section><section class="panel">'+rowHead('مصروفات الشهر حسب البند')+categories(monthRows(month),'expense')+'</section></div>';
 }
@@ -298,18 +309,40 @@ function wallets(){
    return '<section class="wallet"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="wallet-icon">▣</div>'+(isManager()?'<div class="actions">'+btn('تعديل','edit-box','secondary sm',attrs)+btn('حذف','delete-box','danger sm',attrs+' disabled title="يتطلب التحقق من قيود قاعدة البيانات أولًا"')+'</div>':'')+'</div><h3>'+esc(b.name)+'</h3><span class="muted">'+list.length.toLocaleString('ar-EG')+' حركة مالية</span><div class="muted" style="margin-top:14px">الرصيد الحالي</div><div class="big '+(balance(b.id)<0?'negative':'')+'">'+money(balance(b.id))+'</div><div class="wallet-metrics"><div><span class="muted">الإيرادات</span><strong class="positive">'+money(business(list,'income'))+'</strong></div><div><span class="muted">المصروفات</span><strong class="negative">'+money(business(list,'expense'))+'</strong></div></div><div class="actions">'+btn('كشف الحساب','statement','secondary',attrs)+btn('＋ حركة','new-tx','soft','data-wallet="'+esc(b.id)+'"')+'</div></section>';
  }).join('')+(isManager()?'<button class="add-card" data-action="new-box"><span>＋</span>إضافة خزينة</button>':'')+'</div>'+(!boxes.length&&!isManager()?empty('لا توجد خزائن متاحة','اطلب من المدير إنشاء خزينة.'): '');
 }
+
+// فترات موحدة للحركات والتقارير والحسابات، بحسب التاريخ المحلي.
+function periodRange(key,reference=today(),rows=transactions){
+ const d=new Date(reference+'T12:00:00'),y=d.getFullYear(),m=d.getMonth();
+ if(key==='today')return [reference,reference];
+ if(key==='week'){const first=new Date(d);first.setDate(first.getDate()-6);return [localDate(first),reference]}
+ if(key==='month')return [localDate(new Date(y,m,1)),reference];
+ if(key==='previous')return [localDate(new Date(y,m-1,1)),localDate(new Date(y,m,0))];
+ if(key==='year')return [localDate(new Date(y,0,1)),reference];
+ if(key==='all'){let first=reference,last=reference;for(const t of rows){const v=String(t.transaction_date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(v))continue;if(v<first)first=v;if(v>last)last=v}return [first,last]}
+ return null;
+}
+function choosePeriod(key){const range=periodRange(key);if(!range)return;[fromDate,toDate]=range;render()}
+function periodButtons(){
+ const set=[['today','اليوم'],['week','آخر ٧ أيام'],['month','هذا الشهر'],['previous','الشهر السابق'],['year','هذه السنة'],['all','كل الفترات']];
+ return '<div class="actions period-buttons" aria-label="فترات سريعة">'+set.map(([key,label])=>btn(label,'period','secondary sm','data-period="'+key+'"')).join('')+'</div>';
+}
+function runningBalances(rows,opening){
+ const map=new Map();let value=opening;
+ for(const t of sortRows(rows).reverse()){value+=(t.type==='income'?1:-1)*amount(t);map.set(t.id,value)}
+ return map;
+}
 function filtered(){
  const term=search.trim().toLowerCase();
  return transactions.filter(t=>(walletFilter==='all'||t.cashbox_id===walletFilter)&&(typeFilter==='all'||(typeFilter==='transfer'?isTransfer(t):(!isTransfer(t)&&t.type===typeFilter)))&&(!fromDate||t.transaction_date>=fromDate)&&(!toDate||t.transaction_date<=toDate)&&[t.description,t.category,t.document_no,boxName(t.cashbox_id)].join(' ').toLowerCase().includes(term));
 }
 function transactionsPage(){
  return pageHead('الحركات المالية','الإيرادات والمصروفات والتحويلات المترابطة.',btn('＋ إيراد','new-tx','green','data-type="income" '+(boxes.length?'':'disabled'))+btn('− مصروف','new-tx','danger','data-type="expense" '+(boxes.length?'':'disabled'))+btn('⇄ تحويل','new-tx','secondary','data-type="transfer" '+(boxes.length>1?'':'disabled')))+
- '<section class="panel"><div class="filters"><div class="field"><label for="search">البحث</label><input id="search" value="'+esc(search)+'" placeholder="المستند أو البيان"></div><div class="field"><label for="typeFilter">نوع الحركة</label><select id="typeFilter"><option value="all">الجميع</option><option value="income">إيراد</option><option value="expense">مصروف</option><option value="transfer">تحويل</option></select></div><div class="field"><label for="walletFilter">الخزينة</label><select id="walletFilter">'+walletOptions(walletFilter,true)+'</select></div><div class="field"><label for="fromDate">من تاريخ</label><input id="fromDate" type="date" value="'+esc(fromDate)+'"></div><div class="field"><label for="toDate">إلى تاريخ</label><input id="toDate" type="date" value="'+esc(toDate)+'"></div></div><div class="actions" style="margin-bottom:15px">'+btn('كل الفترات','all-periods','secondary')+btn('تصدير CSV','export-filtered','secondary')+'</div><div id="txResults"></div></section>';
+ '<section class="panel"><div class="filters"><div class="field"><label for="search">البحث</label><input id="search" value="'+esc(search)+'" placeholder="المستند أو البيان"></div><div class="field"><label for="typeFilter">نوع الحركة</label><select id="typeFilter"><option value="all">الجميع</option><option value="income">إيراد</option><option value="expense">مصروف</option><option value="transfer">تحويل</option></select></div><div class="field"><label for="walletFilter">الخزينة</label><select id="walletFilter">'+walletOptions(walletFilter,true)+'</select></div><div class="field"><label for="fromDate">من تاريخ</label><input id="fromDate" type="date" value="'+esc(fromDate)+'"></div><div class="field"><label for="toDate">إلى تاريخ</label><input id="toDate" type="date" value="'+esc(toDate)+'"></div></div><div class="actions" style="margin-bottom:15px">'+periodButtons()+btn('مسح الفلاتر','reset-filters','secondary sm')+btn('تصدير CSV','export-filtered','secondary')+'</div><div id="txResults"></div></section>';
 }
 function renderTxResults(){
  if(!$('txResults'))return;
  if(fromDate&&toDate&&fromDate>toDate){$('txResults').innerHTML='<div class="message error">تاريخ البداية يجب أن يسبق تاريخ النهاية.</div>';return}
- const rows=filtered();$('txResults').innerHTML='<p class="muted" style="margin-bottom:12px">'+rows.length.toLocaleString('ar-EG')+' حركة • إيرادات '+money(business(rows,'income'))+' • مصروفات '+money(business(rows,'expense'))+'</p>'+table(rows,true);
+ const rows=filtered(),incoming=rows.filter(t=>isTransfer(t)&&t.type==='income').reduce((s,t)=>s+amount(t),0),outgoing=transferTotal(rows);$('txResults').innerHTML='<p class="muted" style="margin-bottom:8px">'+rows.length.toLocaleString('ar-EG')+' حركة تطابق الفلاتر</p><div class="filter-totals"><div><span>إيرادات</span><strong class="positive">'+money(business(rows,'income'))+'</strong></div><div><span>مصروفات</span><strong class="negative">'+money(business(rows,'expense'))+'</strong></div><div><span>تحويلات واردة</span><strong>'+money(incoming)+'</strong></div><div><span>تحويلات صادرة</span><strong>'+money(outgoing)+'</strong></div><div><span>صافي الحركات المحددة</span><strong class="'+(net(rows)<0?'negative':'')+'">'+money(net(rows))+'</strong></div></div><p class="muted" style="margin-bottom:12px">الصافي يخص الحركات المعروضة، وليس الرصيد الحالي للخزينة.</p>'+table(rows,true);
 }
 function reportData(){
  const scope=reportWallet==='all'?transactions:rowsFor(reportWallet);
@@ -318,13 +351,13 @@ function reportData(){
 }
 function reports(){
  const k=pageHead('التقارير المحاسبية','حدد الفترة والخزينة لمراجعة الرصيد والحركة.',btn('CSV','export-report','secondary')+btn('معاينة / PDF / طباعة','print-report')+btn('التقرير التفصيلي (PDF / CSV)','print-detail','soft'));
- const filters='<section class="panel"><div class="filters" style="margin:0"><div class="field"><label for="reportWallet">الخزينة</label><select id="reportWallet">'+walletOptions(reportWallet,true)+'</select></div><div class="field"><label for="fromDate">من تاريخ</label><input id="fromDate" type="date" value="'+esc(fromDate)+'"></div><div class="field"><label for="toDate">إلى تاريخ</label><input id="toDate" type="date" value="'+esc(toDate)+'"></div></div></section>';
+ const filters='<section class="panel"><div class="filters" style="margin:0"><div class="field"><label for="reportWallet">الخزينة</label><select id="reportWallet">'+walletOptions(reportWallet,true)+'</select></div><div class="field"><label for="fromDate">من تاريخ</label><input id="fromDate" type="date" value="'+esc(fromDate)+'"></div><div class="field"><label for="toDate">إلى تاريخ</label><input id="toDate" type="date" value="'+esc(toDate)+'"></div></div>'+periodButtons()+'</section>';
  if(!fromDate||!toDate||fromDate>toDate)return k+filters+'<div class="message error">حدد فترة صحيحة من تاريخ وإلى تاريخ.</div>';
  const r=reportData();
  return k+filters+'<div class="summary">'+stat('رصيد أول الفترة',r.opening,'صافي الحركة قبل البداية','▣','primary')+stat('الإيرادات',r.income,'خلال الفترة','↙','','in')+stat('المصروفات',r.expense,'خلال الفترة','↗','','out')+stat('رصيد آخر الفترة',r.closing,'شامل حركة التحويلات','≡')+'</div>'+
  '<section class="panel">'+rowHead('التحويلات خلال الفترة')+'<div class="wallet-metrics"><div><span class="muted">تحويلات واردة</span><strong>'+money(r.incoming)+'</strong></div><div><span class="muted">تحويلات صادرة</span><strong>'+money(r.outgoing)+'</strong></div></div><p class="muted">التحويلات ليست إيرادات أو مصروفات للشركة.</p></section>'+
  detailSection(r.rows,'income','تفصيل الإيرادات')+detailSection(r.rows,'expense','تفصيل المصروفات')+
- '<div class="two"><section class="panel">'+rowHead('الإيرادات حسب البند')+categories(r.rows,'income')+'</section><section class="panel">'+rowHead('المصروفات حسب البند')+categories(r.rows,'expense')+'</section></div><section class="panel">'+rowHead('كشف الحساب • '+esc(reportWallet==='all'?'كل الخزن':boxName(reportWallet)))+'<p class="muted" style="margin-bottom:12px">الفترة '+esc(dateText(fromDate))+' — '+esc(dateText(toDate))+'</p>'+table(r.rows,true)+'</section>';
+ '<div class="two"><section class="panel">'+rowHead('الإيرادات حسب البند')+categories(r.rows,'income')+'</section><section class="panel">'+rowHead('المصروفات حسب البند')+categories(r.rows,'expense')+'</section></div><section class="panel">'+rowHead('كشف الحساب • '+esc(reportWallet==='all'?'كل الخزن':boxName(reportWallet)))+'<p class="muted" style="margin-bottom:12px">الفترة '+esc(dateText(fromDate))+' — '+esc(dateText(toDate))+'</p>'+(reportWallet!=='all'?'<p class="muted" style="margin-bottom:12px">مرتب من الأقدم للأحدث، ويبدأ من رصيد أول الفترة.</p>':'')+table(r.rows,true,reportWallet==='all'?null:runningBalances(r.rows,r.opening))+'</section>';
 }
 // ===== تقرير تفصيلي حسب البند =====
 function byCategory(rows,type){
@@ -355,9 +388,57 @@ function showDetail(){
   summary:[['إجمالي الإيرادات',money(r.income)],['إجمالي المصروفات',money(r.expense)],['الصافي',money(r.income-r.expense)]],
   colTitles:['التاريخ','المستند','النوع','الخزينة','المبلغ (ج.م)','البند والبيان'],rows:out,txs,note:'التحويلات بين الخزن غير مشمولة.'});
 }
+// فحص للقراءة فقط، ضمن البيانات التي تم تحميلها للحساب الحالي.
+function groupTransfers(rows){
+ const pairs=new Map();for(const t of rows){if(!isTransfer(t))continue;const list=pairs.get(t.transfer_id)||[];list.push(t);pairs.set(t.transfer_id,list)}return pairs;
+}
+function transferProblems(pair,known){
+ const problems=[],out=pair.filter(t=>t.type==='expense'),inc=pair.filter(t=>t.type==='income');
+ if(pair.length!==2||out.length!==1||inc.length!==1)problems.push('يجب أن يكون للتحويل طرف صادر وطرف وارد فقط');
+ if(out.length===1&&inc.length===1){
+  if(amount(out[0])!==amount(inc[0]))problems.push('المبلغان غير متساويين');
+  if(out[0].cashbox_id===inc[0].cashbox_id)problems.push('الخزينة المرسلة والمستقبلة واحدة');
+  if(out[0].transaction_date!==inc[0].transaction_date)problems.push('تاريخ الطرفين مختلف');
+ }
+ if(pair.some(t=>!known.has(t.cashbox_id)))problems.push('أحد الأطراف لا يظهر في الخزن المحمّلة');
+ return problems;
+}
+function inspectIntegrity(rows,wallets){
+ const known=new Set(wallets.map(b=>b.id)),pairs=groupTransfers(rows),issues=[],balances=new Map(wallets.map(b=>[b.id,0])),ids=new Map(),docs=new Map();
+ let incomplete=0,duplicates=0,negative=0;
+ for(const [id,pair] of pairs){
+  const problems=transferProblems(pair,known);
+  if(problems.length){incomplete++;issues.push({kind:'تحويل يحتاج مراجعة',ref:String(id),detail:problems.join('؛ ')})}
+ }
+ for(const t of rows){
+  ids.set(t.id,(ids.get(t.id)||0)+1);
+  if(known.has(t.cashbox_id))balances.set(t.cashbox_id,balances.get(t.cashbox_id)+(t.type==='income'?1:-1)*amount(t));
+  else issues.push({kind:'خزينة غير متاحة',ref:String(t.id),detail:'الحركة لا ترتبط بإحدى الخزن المحمّلة'});
+  const doc=String(t.document_no||'').trim().toLowerCase();
+  if(!isTransfer(t)&&doc){
+   const key=JSON.stringify([t.cashbox_id,t.type,t.transaction_date,amount(t),doc]);
+   const list=docs.get(key)||[];list.push(t);docs.set(key,list);
+  }
+ }
+ for(const [id,count] of ids)if(count>1)issues.push({kind:'سجل مكرر في العرض',ref:String(id),detail:'ظهر رقم الحركة نفسه '+count+' مرات في البيانات المحمّلة'});
+ for(const list of docs.values())if(list.length>1){duplicates++;issues.push({kind:'تكرار محتمل للمستند',ref:String(list[0].document_no),detail:list.length+' حركات لها نفس المستند والتاريخ والخزينة والنوع والمبلغ؛ قد تكون صحيحة وتحتاج مراجعة'})}
+ for(const b of wallets){const value=balances.get(b.id);if(value<0){negative++;issues.push({kind:'رصيد سالب',ref:b.name,detail:'الرصيد المحسوب من الحركات: '+money(value)})}}
+ return {rowCount:rows.length,transferCount:pairs.size,incomplete,duplicates,negative,issues};
+}
+function integrityTeaser(){
+ const r=inspectIntegrity(transactions,boxes);
+ return '<section class="panel integrity-teaser">'+rowHead('سلامة البيانات','<button class="link" data-view="audit">عرض الفحص</button>')+
+ '<div class="integrity-status '+(lastError||r.issues.length?'review':'clean')+'">'+(lastError?'البيانات قديمة؛ حدّث قبل الاعتماد عليها.':r.issues.length?'توجد '+r.issues.length.toLocaleString('ar-EG')+' ملاحظات تستحق المراجعة.':'لا توجد ملاحظات بالفحص الحالي.')+'</div><p class="muted">الفحص استرشادي ضمن الحركات المحمّلة فقط، ولا يغيّر البيانات.</p></section>';
+}
+function integrityPanel(){
+ const r=inspectIntegrity(transactions,boxes);
+ const metrics=[['مجموعات التحويل',r.transferCount],['تحويلات للمراجعة',r.incomplete],['مستندات محتمل تكرارها',r.duplicates],['خزن برصيد سالب',r.negative]];
+ const detail=r.issues.length?'<div class="message">الملاحظات ليست حكمًا بوجود خطأ محاسبي؛ تحقق من المستندات قبل أي إجراء.</div>'+tbl(['الملاحظة','المرجع','التفاصيل'],r.issues.slice(0,50).map(x=>tr([esc(x.kind),esc(x.ref),'<span class="integrity-detail">'+esc(x.detail)+'</span>'])))+(r.issues.length>50?'<p class="muted">تعرض أول ٥٠ ملاحظة من '+r.issues.length+'.</p>':''):'<div class="message success">لم تظهر ملاحظات ضمن الفحص الحالي.</div>';
+ return '<section class="panel">'+rowHead('فحص سلامة البيانات')+'<p class="muted">فحص قراءة فقط لـ '+r.rowCount.toLocaleString('ar-EG')+' حركة محمّلة، عبر جميع الفترات. لا يؤكد اكتمال قاعدة البيانات أو صحة المستندات.</p><div class="filter-totals integrity-metrics">'+metrics.map(([label,value])=>'<div><span>'+label+'</span><strong>'+value.toLocaleString('ar-EG')+'</strong></div>').join('')+'</div>'+(lastError?'<div class="message error">المزامنة غير مكتملة؛ نتائج الفحص قد تكون قديمة.</div>':detail)+'</section>';
+}
 function audit(){
- return pageHead('سجل المراجعة','آخر ١٠٠ عملية مسجلة في قاعدة بيانات الشركة.',btn('↻ تحديث السجل','refresh'))+
- '<section class="panel">'+(auditError?'<div class="message error">'+esc(auditError)+'</div>':audits.length?'<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>السجل</th><th>البيان</th></tr></thead><tbody>'+audits.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString('ar-EG'):'—')+'</td><td>'+esc(a.actor_email||a.actor_user_id||'—')+'</td><td>'+esc(a.action||'—')+'</td><td>'+esc(a.record_id||'—')+'</td><td class="desc">'+esc(a.summary||'—')+'</td></tr>').join('')+'</tbody></table></div>':empty('لا توجد عمليات مراجعة'))+'</section>';
+ return pageHead('سجل المراجعة','آخر ١٠٠ عملية مسجلة في قاعدة بيانات الشركة.',btn('↻ تحديث السجل','refresh'))+integrityPanel()+
+ '<section class="panel">'+rowHead('سجل العمليات')+(auditError?'<div class="message error">'+esc(auditError)+'</div>':audits.length?'<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>السجل</th><th>البيان</th></tr></thead><tbody>'+audits.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString('ar-EG'):'—')+'</td><td>'+esc(a.actor_email||a.actor_user_id||'—')+'</td><td>'+esc(a.action||'—')+'</td><td>'+esc(a.record_id||'—')+'</td><td class="desc">'+esc(a.summary||'—')+'</td></tr>').join('')+'</tbody></table></div>':empty('لا توجد عمليات مراجعة'))+'</section>';
 }
 // ===== المحاسبة: قيود مشتقة من حركات الخزينة (لا تكتب في قاعدة البيانات) =====
 const CHART={'رصيد افتتاحي':['3101','رأس المال / أرصدة افتتاحية','حقوق ملكية'],'تحصيل عملاء':['1201','العملاء (Accounts Receivable)','أصول'],
@@ -381,13 +462,13 @@ function ledger(){
   if(!custom.has(key))custom.set(key,add(String(inc?++ni:++ne),name,inc?'إيرادات':'مصروفات'));
   return custom.get(key);
  };
- const entries=[],seen=new Set();
+ const entries=[],seen=new Set(),pairs=groupTransfers(transactions),known=new Set(boxes.map(b=>b.id));
  for(const t of sortRows(transactions).reverse()){
   let dr,cr;
   if(isTransfer(t)){
    if(seen.has(t.transfer_id))continue;seen.add(t.transfer_id);
-   const pair=transactions.filter(x=>x.transfer_id===t.transfer_id),o=pair.find(x=>x.type==='expense'),i=pair.find(x=>x.type==='income');
-   const bad=pair.length!==2||!o||!i||amount(o)!==amount(i);
+   const pair=pairs.get(t.transfer_id),o=pair.find(x=>x.type==='expense'),i=pair.find(x=>x.type==='income');
+   const bad=transferProblems(pair,known).length>0;
    if(bad){for(const x of pair){const sus=add('9999','حساب معلق - تحويل غير مكتمل','معلق');entries.push({t:x,dr:x.type==='income'?cash(x.cashbox_id):sus,cr:x.type==='income'?sus:cash(x.cashbox_id),v:amount(x)})}continue}
    dr=cash(i.cashbox_id);cr=cash(o.cashbox_id);
   }else if(t.type==='income'){dr=cash(t.cashbox_id);cr=other(t)}
@@ -408,7 +489,7 @@ const tbl=(heads,rows)=>'<div class="table-wrap"><table><thead><tr>'+heads.map(h
 const tr=cells=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
 function accounting(){
  const head=pageHead('الحسابات','دليل الحسابات والقيود اليومية وميزان المراجعة.',btn('CSV القيود','csv-journal','secondary')+btn('CSV الميزان','csv-trial','secondary'))+
- '<section class="panel"><div class="filters" style="margin:0">'+field('من تاريخ','<input id="fromDate" type="date" value="'+esc(fromDate)+'">')+field('إلى تاريخ','<input id="toDate" type="date" value="'+esc(toDate)+'">')+'</div></section>';
+ '<section class="panel"><div class="filters" style="margin:0">'+field('من تاريخ','<input id="fromDate" type="date" value="'+esc(fromDate)+'">')+field('إلى تاريخ','<input id="toDate" type="date" value="'+esc(toDate)+'">')+'</div>'+periodButtons()+'</section>';
  if(!fromDate||!toDate||fromDate>toDate)return head+'<div class="message error">حدد فترة صحيحة.</div>';
  const L=ledger(),T=trial(L),sum=k=>T.reduce((s,a)=>s+a[k],0),E=L.entries.filter(inPeriod);
  const m=v=>v?money(v):'—';
@@ -483,6 +564,7 @@ function render(){
 }
 async function go(v){
  if(v==='audit'&&!isManager())return;
+ if(['reports','accounting'].includes(v)&&(!fromDate||!toDate))[fromDate,toDate]=periodRange('all');
  view=v;if(v==='audit'){await fetchAudit()}render();window.scrollTo({top:0,behavior:'smooth'});
 }
 function guard(manager=false){
@@ -622,14 +704,14 @@ function closeExport(){
 function exportStatus(message){$('exportMessage').textContent=message;$('exportMessage').hidden=!message}
 function makeReportModel(){
  if(!fromDate||!toDate||fromDate>toDate){toast('اختر فترة صحيحة.');return null}
- const r=reportData(),name=reportWallet==='all'?'جميع الخزن':boxName(reportWallet);
+ const r=reportData(),name=reportWallet==='all'?'جميع الخزن':boxName(reportWallet),running=reportWallet==='all'?null:runningBalances(r.rows,r.opening);
  return {
   kind:'report', title:'كشف حساب الخزينة', name:'khezenty-report-'+fromDate+'-'+toDate,
   meta:[['الخزينة',name],['من تاريخ',fromDate],['إلى تاريخ',toDate],['عدد الحركات',String(r.rows.length)]],
   summary:[['رصيد أول الفترة',money(r.opening)],['الإيرادات',money(r.income)],['المصروفات',money(r.expense)],['تحويلات واردة',money(r.incoming)],['تحويلات صادرة',money(r.outgoing)],['رصيد آخر الفترة',money(r.closing)]],
-  colTitles:['التاريخ','المستند','النوع','الخزينة','المبلغ (ج.م)','التصنيف والبيان'],
-  rows:sortRows(r.rows).map(t=>[t.transaction_date,t.document_no||'—',movementLabel(t),boxName(t.cashbox_id),(amount(t)/100).toFixed(2),[t.category,t.description].filter(Boolean).join(' — ')||'—']),
-  txs:r.rows.slice(),note:'التحويلات بين الخزن لا تُحتسب ضمن الإيرادات أو المصروفات.'
+  colTitles:['التاريخ','المستند','النوع','الخزينة','المبلغ (ج.م)','التصنيف والبيان',...(running?['الرصيد بعد الحركة']:[])],
+  rows:(running?sortRows(r.rows).reverse():sortRows(r.rows)).map(t=>[t.transaction_date,t.document_no||'—',movementLabel(t),boxName(t.cashbox_id),(amount(t)/100).toFixed(2),[t.category,t.description].filter(Boolean).join(' — ')||'—',...(running?[(running.get(t.id)/100).toFixed(2)]:[])]),
+  txs:r.rows.slice(),running,note:'التحويلات بين الخزن لا تُحتسب ضمن الإيرادات أو المصروفات.'+(running?' يعرض الرصيد التراكمي بعد كل حركة بترتيب الأقدم للأحدث.':'')
  };
 }
 function makeVoucherModel(t){
@@ -646,7 +728,7 @@ function previewMarkup(m){
  const cells=(items,cls)=>items.length?'<div class="'+cls+'">'+items.map(([k,v])=>'<div><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>':'';
  return '<header class="paper-brand"><strong>خزينتي</strong><span>إدارة الخزينة والحسابات</span></header><h1>'+esc(m.title)+'</h1>'+
  cells(m.meta||[],'paper-meta')+cells(m.summary||[],'paper-summary')+(m.note?'<p class="paper-note">'+esc(m.note)+'</p>':'')+
- '<div class="paper-table"><table>'+ (m.kind==='report'?'<colgroup><col style="width:13%"><col style="width:11%"><col style="width:13%"><col style="width:15%"><col style="width:14%"><col style="width:34%"></colgroup>':'<colgroup><col style="width:30%"><col style="width:70%"></colgroup>')+'<thead><tr>'+m.colTitles.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+ '<div class="paper-table"><table>'+ (m.kind==='report'?(m.running?'<colgroup>'+[12,10,11,13,12,28,14].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>':'<colgroup><col style="width:13%"><col style="width:11%"><col style="width:13%"><col style="width:15%"><col style="width:14%"><col style="width:34%"></colgroup>'):'<colgroup><col style="width:30%"><col style="width:70%"></colgroup>')+'<thead><tr>'+m.colTitles.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
  (m.rows.length?m.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+m.colTitles.length+'">لا توجد حركات خلال الفترة المحددة.</td></tr>')+'</tbody></table></div>'+
  (m.sign?'<div class="paper-sign"><span>توقيع المسؤول</span><span>توقيع المستلم / المستفيد</span></div>':'');
 }
@@ -681,9 +763,9 @@ async function copyPrepared(){
 function download(name,text,mime){
  openExport(null);offerFile(name,text,mime,typeof text==='string'?text:null);
 }
-function csvText(rows){
+function csvText(rows,running=null){
  const val=v=>{let s=String(v??'');if(/^\s*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
- const data=[['التاريخ','المستند','النوع','الخزينة','التصنيف','المبلغ (ج.م)','البيان','ربط التحويل'],...sortRows(rows).map(t=>[t.transaction_date,t.document_no,movementLabel(t),boxName(t.cashbox_id),t.category,(amount(t)/100).toFixed(2),t.description,t.transfer_id||''])];
+ const data=[['التاريخ','المستند','النوع','الخزينة','التصنيف','المبلغ (ج.م)','البيان','ربط التحويل',...(running?['الرصيد بعد الحركة']:[])],...(running?sortRows(rows).reverse():sortRows(rows)).map(t=>[t.transaction_date,t.document_no,movementLabel(t),boxName(t.cashbox_id),t.category,(amount(t)/100).toFixed(2),t.description,t.transfer_id||'',...(running?[(running.get(t.id)/100).toFixed(2)]:[])])];
  return '\uFEFF'+data.map(r=>r.map(val).join(',')).join('\r\n');
 }
 function exportCSV(rows){
@@ -695,7 +777,7 @@ function showReport(kind='preview'){
 }
 function prepareReportCSV(){
  if(exportModel?.kind!=='report')return;
- const text=csvText(exportModel.txs);offerFile(exportModel.name+'.csv',text,'text/csv;charset=utf-8',text);
+ const text=csvText(exportModel.txs,exportModel.running);offerFile(exportModel.name+'.csv',text,'text/csv;charset=utf-8',text);
 }
 function voucher(id){
  const t=transactions.find(x=>x.id===id);if(t)openExport(makeVoucherModel(t));
@@ -728,7 +810,7 @@ function canvasPages(m){
  const txt=(s,x,yy,size=25,color='#172a44',weight='400')=>{font(size,weight);ctx.fillStyle=color;ctx.fillText(String(s??''),x,yy)};
  const rect=(x,yy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,yy,w,h)};
  const line=(x1,yy,x2,color='#dce5ef')=>rect(x1,yy,x2-x1,2,color);
- const widths=m.kind==='voucher'?[310,usable-310]:[148,120,142,176,162,usable-748];
+ const widths=m.kind==='voucher'?[310,usable-310]:m.running?[142,102,127,140,135,usable-796,150]:[148,120,142,176,162,usable-748];
  function finish(){
   line(margin,H-70,W-margin);txt('خزينتي',W-margin,H-57,20,'#60738d','bold');
   ctx.direction='ltr';ctx.textAlign='left';ctx.font='20px Arial';ctx.fillText('Page '+page,margin,H-57);
@@ -855,7 +937,9 @@ document.addEventListener('click',async e=>{
  case 'edit-tx':txForm('income',id);break;
  case 'delete-tx':deleteTx(id);break;
  case 'voucher':voucher(id);break;
- case 'statement':reportWallet=id;fromDate=month+'-01';toDate=today();go('reports');break;
+ case 'statement':reportWallet=id;fromDate=month+'-01';{const next=monthShift(month,1);const last=localDate(new Date(Number(next.slice(0,4)),Number(next.slice(5,7))-1,0));toDate=month===today().slice(0,7)?today():last}go('reports');break;
+ case 'period':choosePeriod(b.dataset.period);break;
+ case 'reset-filters':walletFilter='all';typeFilter='all';search='';choosePeriod('month');break;
  case 'all-periods':fromDate='';toDate='';render();break;
  case 'export-filtered':if(!fromDate||!toDate||fromDate<=toDate)exportCSV(filtered());break;
  case 'csv-journal':accountingCSV('journal');break;
