@@ -86,7 +86,7 @@ body.export-open{overflow:hidden}
  .paper-sign{margin-top:35px}
 }
 
-.password-control{position:relative;display:flex;align-items:center;direction:ltr}.password-control input{direction:ltr;text-align:right;padding-left:54px;min-height:48px}.password-eye{position:absolute;left:2px;top:2px;bottom:2px;width:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:transparent;color:var(--blue)}.password-eye .eye-slash{display:none}.password-eye[aria-pressed="true"] .eye-slash{display:block}.forgot-password{background:transparent;color:var(--blue);min-height:44px;width:100%;font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:5px 0}
+.password-control{position:relative;display:flex;align-items:center;direction:ltr}.login-form .password-control input{direction:ltr;text-align:right;padding-left:58px;min-height:48px;font-size:16px}.password-eye{position:absolute;left:2px;top:2px;bottom:2px;width:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:transparent;color:var(--blue)}.password-eye .eye-slash{display:none}.password-eye[aria-pressed="true"] .eye-slash{display:block}.forgot-password{display:flex;align-items:center;justify-content:center;background:#eaf2ff;color:#153e77;min-height:44px;width:100%;font-size:14px;font-weight:bold;border:1px solid #c9d9ef;border-radius:9px;margin:0 0 12px;text-decoration:underline;text-underline-offset:3px}.auth-version{color:var(--muted);font-size:12px;margin:0 0 8px}.password-eye{background:#edf3fa;border:1px solid #d6e0eb}.return-login{display:block;text-align:center;color:var(--blue);padding:12px;font-weight:bold}@media(max-width:700px){.login-page{display:flex;flex-direction:column;min-height:100vh}.login-hero{padding:16px 20px}.login-hero .brand{margin:0}.login-hero h1,.login-hero .lead{display:none}.login-panel{padding:18px 16px;align-items:flex-start}.login-form .field{margin:12px 0}.login-form h2{font-size:23px}.login-form .btn{font-size:14px}.login-form input[type=email]{font-size:16px;min-height:48px}}
 </style>
 </head>
 <body>
@@ -99,13 +99,15 @@ body.export-open{overflow:hidden}
   </div>
   <div class="login-panel">
     <form id="loginForm" class="login-form">
+      <p class="auth-version">النسخة العامة V6 · تحديث الدخول 2</p>
       <h2 id="authTitle">تسجيل الدخول</h2>
       <p class="muted" id="authLead">ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.</p>
       <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" required placeholder="name@example.com"></div>
       <div class="field"><label for="password" id="passwordLabel">كلمة المرور</label><div class="password-control"><input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button type="button" class="password-eye" id="passwordEye" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></div></div>
       <div class="field" id="confirmationField" hidden><label for="passwordConfirm">تأكيد كلمة المرور</label><div class="password-control"><input id="passwordConfirm" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="8" disabled><button type="button" class="password-eye" id="confirmEye" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></div></div>
-      <button class="btn" id="loginBtn" type="submit">تسجيل الدخول</button>
       <button class="forgot-password" id="forgotPassword" type="button">نسيت كلمة المرور؟</button>
+      <button class="btn" id="loginBtn" type="submit">تسجيل الدخول</button>
+      <a class="return-login" id="returnLogin" href="./" hidden>العودة إلى تسجيل الدخول</a>
       <button class="btn secondary" id="signupToggle" type="button">إنشاء حساب جديد</button>
       <div id="authNotice" class="message hidden" role="status" style="background:#ebf8f2;color:#13775b;border-radius:9px;padding:10px;line-height:1.7"></div>
       <div id="authMessage" class="message error hidden" role="alert"></div>
@@ -213,7 +215,8 @@ function authFailMessage(e){
  const code=String(e?.code||''),msg=String(e?.message||'');
  if(code==='invalid_credentials'||/invalid login credentials/i.test(msg))return 'البريد الإلكتروني أو كلمة المرور غير صحيحة لهذا الحساب في النسخة العامة. تأكد منهما أو استخدم «نسيت كلمة المرور؟».';
  if(code==='email_not_confirmed'||/email not confirmed/i.test(msg))return 'البريد الإلكتروني غير مؤكد. راجع رسالة التأكيد.';
- if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||e?.status===429)return 'طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.';
+ if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||e?.status===429)return 'طلبات كثيرة. انتظر حتى انتهاء مهلة الإرسال ثم حاول مرة أخرى.';
+ if(code==='email_address_not_authorized'||/email address not authorized|error sending recovery email|error sending confirmation email/i.test(msg))return 'تعذر إرسال البريد. قد تكون خدمة الإرسال غير مهيأة؛ تواصل مع مسؤول النسخة العامة.';
  if(code==='same_password')return 'اختر كلمة مرور جديدة مختلفة عن السابقة.';
  if(code==='weak_password')return 'كلمة المرور لا تحقق شروط الأمان. جرّب كلمة مرور أقوى.';
  if(code==='otp_expired'||code==='session_not_found')return 'رابط الاستعادة منتهي أو غير صالح. اطلب رابطًا جديدًا.';
@@ -957,7 +960,8 @@ for(const [inputId,buttonId] of [['password','passwordEye'],['passwordConfirm','
 function authControls(){
  $('loginBtn').disabled=!db||authBusy||(recoveryPending&&!recoveryAuthorized);
  $('signupToggle').disabled=!db||!signupEnabled||authBusy||recoveryPending;
- $('forgotPassword').disabled=!db||authBusy;
+ $('forgotPassword').disabled=authBusy;
+ $('returnLogin').hidden=!recoveryPending||recoveryAuthorized;
  $('forgotPassword').hidden=signupMode||recoveryMode;
 }
 function setAuthMode(signup,recover=false){
@@ -984,14 +988,16 @@ function recoveryFailed(){
 }
 $('signupToggle').addEventListener('click',()=>{if(signupEnabled&&!authBusy&&!recoveryPending)setAuthMode(!signupMode)});
 $('forgotPassword').addEventListener('click',async()=>{
- if(!db||authBusy||signupMode||recoveryMode)return;
+ if(authBusy||signupMode||recoveryMode)return;
+ $('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
+ if(!db)return showAuthError(configured?'الاتصال بخدمة الحسابات غير جاهز. أعد تحميل الصفحة أو افحص الاتصال بالسيرفر.':setupMessage);
  const field=$('email'),email=field.value.trim();
- if(!email||!field.checkValidity()){field.reportValidity();return;}
+ if(!email||!field.checkValidity()){showAuthError('اكتب بريدًا إلكترونيًا صحيحًا أولًا ثم اضغط نسيت كلمة المرور.');field.reportValidity();return;}
  authBusy=true;authControls();$('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
  $('password').value='';$('passwordConfirm').value='';hidePasswords();
  try{
   await unwrap(db.auth.resetPasswordForEmail(email,{redirectTo:new URL('./',location.href).href}));
-  showAuthNotice('إذا كان البريد مسجلًا ويمكن إرسال الرسائل إليه، ستصلك رسالة لاستعادة كلمة المرور. راجع البريد الوارد والرسائل غير المرغوب فيها.');
+  showAuthNotice('إذا كان البريد مسجلًا ويمكن إرسال الرسائل إليه، ستصلك رسالة لاستعادة كلمة المرور. هذا لا يؤكد وصول الرسالة. راجع البريد الوارد والرسائل غير المرغوب فيها؛ إذا لم تصل، تواصل مع مسؤول النسخة العامة.');
  }catch(e){showAuthError(authFailMessage(e))}
  finally{authBusy=false;authControls()}
 });
@@ -1088,7 +1094,7 @@ if(db){
  }).catch(e=>{if(recoveryPending)recoveryFailed();else showAuthError(authFailMessage(e))});
  setInterval(()=>{if(user&&ready&&!mutating&&!refreshing&&!$('dialog').open&&$('exportPanel').hidden&&!document.hidden)refresh({audit:view==='audit'})},30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&ready&&!mutating&&!$('dialog').open&&$('exportPanel').hidden)refresh({audit:view==='audit'})});
-}else{showAuthError(configured?'تعذر تحميل مكتبة Supabase. يلزم اتصال بالإنترنت.':setupMessage);$('loginBtn').disabled=true;$('signupToggle').disabled=true;$('forgotPassword').disabled=true;hidePasswords();}
+}else{showAuthError(configured?'تعذر تحميل مكتبة Supabase. يلزم اتصال بالإنترنت.':setupMessage);$('loginBtn').disabled=true;$('signupToggle').disabled=true;$('forgotPassword').disabled=false;hidePasswords();}
 
 const checkButton=document.getElementById('connectionCheck');
 const checkStatus=document.getElementById('connectionStatus');

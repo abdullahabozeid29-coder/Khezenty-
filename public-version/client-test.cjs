@@ -61,7 +61,7 @@ function makeContext(config,signupSession=null,href='https://example.invalid/pub
  assert.equal(a.get('password').value,'mock password with spaces');
  a.get('passwordEye').listeners.click();assert.equal(a.get('password').type,'password');
  a.get('email').value='';
- await a.get('forgotPassword').listeners.click();assert(!a.calls.some(c=>c[0]==='recover'));
+ await a.get('forgotPassword').listeners.click();assert(!a.calls.some(c=>c[0]==='recover'));assert.match(a.get('authMessage').textContent,/اكتب بريد/);
  a.get('email').value='test@example.invalid';
  await a.get('forgotPassword').listeners.click();
  assert.equal(a.calls.find(c=>c[0]==='recover')[1],'test@example.invalid');
@@ -69,10 +69,14 @@ function makeContext(config,signupSession=null,href='https://example.invalid/pub
  assert.equal(a.get('password').value,'');assert.match(a.get('authNotice').textContent,/إذا كان البريد/);
  a.mockDb.auth.signInWithPassword=async()=>({error:{code:'invalid_credentials',message:'Invalid login credentials'}});
  a.get('password').value='wrong';await submitAuth(a);assert.match(a.get('authMessage').textContent,/غير صحيحة/);
+ a.mockDb.auth.resetPasswordForEmail=async()=>({error:{code:'over_email_send_rate_limit',status:429}});
+ await a.get('forgotPassword').listeners.click();assert.match(a.get('authMessage').textContent,/طلبات كثيرة/);
+ a.mockDb.auth.resetPasswordForEmail=async()=>({error:{message:'Email address not authorized'}});
+ await a.get('forgotPassword').listeners.click();assert.match(a.get('authMessage').textContent,/تعذر إرسال البريد/);
  const session={user:{id:'test-user',email:'test@example.invalid'}};
  const expired=makeContext(dummyConfig,'','https://example.invalid/public-version/#error_code=otp_expired',session);
  await Promise.resolve();await Promise.resolve();
- assert.equal(expired.get('loginBtn').disabled,true);
+ assert.equal(expired.get('loginBtn').disabled,true);assert.equal(expired.get('returnLogin').hidden,false);
  assert(!expired.calls.some(c=>c[0]==='rpc'||c[0]==='from'));
  const recovery=makeContext(dummyConfig,null,'https://example.invalid/public-version/#type=recovery',session);
  recovery.emit('PASSWORD_RECOVERY',session);
