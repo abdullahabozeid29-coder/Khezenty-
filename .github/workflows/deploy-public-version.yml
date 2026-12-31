@@ -18,26 +18,69 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout unchanged original site
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           path: original
           persist-credentials: false
 
       - name: Checkout reviewed public preview
         uses: actions/checkout@v4
         with:
-          ref: cf036530223308298a311f28aab0db8a5bec4c83
+          ref: fc2505951661489ae41f7ef3f190448999b25686
           path: preview
           persist-credentials: false
+
+      - name: Recheck live Auth and anonymous access before deployment
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const context = {window:{}};
+          vm.runInNewContext(fs.readFileSync('preview/public-version/config.js','utf8'),context,{timeout:1000});
+          const config=context.window.KHEZENTY_PUBLIC_CONFIG;
+          const expected='https://ulkajxnkjtmjsqetmhlx.supabase.co';
+          if(config?.enabled!==true||config?.signupEnabled!==false)throw Error('Expected login-only configuration.');
+          if(config?.url!==expected||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.publishableKey||'')){
+            throw Error('Public configuration must use only the designated independent project and a publishable key.');
+          }
+          const headers={apikey:config.publishableKey};
+          const request=(path,method='GET')=>fetch(expected+path,{method,headers,redirect:'error',signal:AbortSignal.timeout(12000)});
+          let failed=false;
+          const report=(label,pass,details)=>{
+            console.log((pass?'PASS: ':'REVIEW: ')+label+' - '+details);
+            if(!pass) failed=true;
+          };
+          try{
+            const health=await request('/auth/v1/health');
+            report('Authentication endpoint reachable',health.ok,'HTTP '+health.status);
+            const response=await request('/auth/v1/settings');
+            if(response.ok){
+              const settings=await response.json();
+              report('Email provider enabled',settings.external?.email===true,'external.email='+String(settings.external?.email));
+              report('Email confirmation required',settings.mailer_autoconfirm===false,'mailer_autoconfirm='+String(settings.mailer_autoconfirm));
+              report('New account signup disabled at server',settings.disable_signup===true,'disable_signup='+String(settings.disable_signup));
+            }else report('Authentication settings reachable',false,'HTTP '+response.status);
+            for(const [table,column] of [['kp_profiles','user_id'],['kp_cashboxes','id'],['kp_cash_transactions','id'],['kp_cash_audit_log','id']]){
+              // HEAD with zero limit returns no user rows; expect table privilege denial.
+              const r=await request('/rest/v1/'+table+'?select='+column+'&limit=0','HEAD');
+              report('Anonymous access denied for '+table,[401,403].includes(r.status),'HTTP '+r.status);
+            }
+          }catch(e){report('Read-only requests',false,e?.name||'request failure');}
+          console.log('This check does not prove authenticated account isolation, delivery of confirmation email, SMTP, or redirect settings. It creates no users and writes no database rows.');
+          if(failed)process.exitCode=1;
+          NODE
 
       - name: Verify isolated public preview
         run: |
           node preview/public-version/client-test.cjs
-          grep -Eq 'enabled:[[:space:]]*false' preview/public-version/config.js
+          grep -Eq 'enabled:[[:space:]]*true' preview/public-version/config.js
+          grep -Eq 'signupEnabled:[[:space:]]*false' preview/public-version/config.js
           mkdir -p output/public-version
           for file in index.html icon-192.png icon-512.png manifest.webmanifest sw.js; do
             cp "original/$file" "output/$file"
@@ -64,3 +107,41 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    runs-on: ubuntu-latest
+    needs: deploy
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: original
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: fc2505951661489ae41f7ef3f190448999b25686
+          path: preview
+          persist-credentials: false
+      - name: Confirm deployed files match reviewed originals and login-only preview
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import {setTimeout as sleep} from 'node:timers/promises';
+          const base='https://abdullahabozeid29-coder.github.io/Khezenty-/';
+          const root=['index.html','icon-192.png','icon-512.png','manifest.webmanifest','sw.js'];
+          const pub=['index.html','config.js','icon-192.png','icon-512.png','manifest.webmanifest','sw.js'];
+          const files=[...root.map(f=>[f,'original/'+f]),...pub.map(f=>['public-version/'+f,'preview/public-version/'+f])];
+          for(let attempt=1;attempt<=10;attempt++){
+            const checks=await Promise.all(files.map(async ([url,path])=>{
+              try{
+                const res=await fetch(base+url+'?verification='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+                return res.ok && Buffer.from(await res.arrayBuffer()).equals(fs.readFileSync(path));
+              }catch{return false}
+            }));
+            if(checks.every(Boolean)){console.log('PASS: Original root files unchanged and public login-only files deployed.');process.exit(0);}
+            console.log('Waiting for Pages propagation: '+checks.filter(Boolean).length+'/'+files.length+' files match.');
+            await sleep(8000);
+          }
+          throw Error('Deployed file comparison could not be confirmed.');
+          NODE
