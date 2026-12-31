@@ -31,7 +31,7 @@ jobs:
       - name: Checkout reviewed public preview
         uses: actions/checkout@v4
         with:
-          ref: fc2505951661489ae41f7ef3f190448999b25686
+          ref: 7ab3b9f3e9bf9285547a50082bc61f56eb27f92f
           path: preview
           persist-credentials: false
 
@@ -120,7 +120,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: fc2505951661489ae41f7ef3f190448999b25686
+          ref: 7ab3b9f3e9bf9285547a50082bc61f56eb27f92f
           path: preview
           persist-credentials: false
       - name: Confirm deployed files match reviewed originals and login-only preview
