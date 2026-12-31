@@ -1,7 +1,11 @@
-name: Deploy Khezenty public version
+name: Deploy Khezenty public version safely
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-public-version.yml'
 
 permissions:
   contents: read
@@ -10,29 +14,45 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout public-version-v6
+      - name: Checkout unchanged original site
         uses: actions/checkout@v4
         with:
-          ref: public-version-v6
+          ref: main
+          path: original
+          persist-credentials: false
 
-      - name: Verify public site files
+      - name: Checkout reviewed public preview
+        uses: actions/checkout@v4
+        with:
+          ref: cf036530223308298a311f28aab0db8a5bec4c83
+          path: preview
+          persist-credentials: false
+
+      - name: Verify isolated public preview
         run: |
-          test -f public-version/index.html
-          test -f public-version/config.js
-          test -f public-version/schema.sql
-          test -f public-version/schema-test.sql
-          echo "Public version files verified."
+          node preview/public-version/client-test.cjs
+          grep -Eq 'enabled:[[:space:]]*false' preview/public-version/config.js
+          mkdir -p output/public-version
+          for file in index.html icon-192.png icon-512.png manifest.webmanifest sw.js; do
+            cp "original/$file" "output/$file"
+            cmp "original/$file" "output/$file"
+          done
+          for file in index.html config.js icon-192.png icon-512.png manifest.webmanifest sw.js; do
+            cp "preview/public-version/$file" "output/public-version/$file"
+          done
+          touch output/.nojekyll
+          echo "Original site preserved; public preview isolated at /public-version/."
 
-      - name: Upload public site artifact
+      - name: Upload combined static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public-version
+          path: output
 
   deploy:
     environment:
