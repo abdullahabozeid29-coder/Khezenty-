@@ -1,0 +1,62 @@
+name: Public V6 readiness (read-only)
+
+on:
+  push:
+    branches: [public-version-v6]
+    paths:
+      - '.github/workflows/check-public-readiness.yml'
+      - 'public-version/config.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated client tests
+        run: node public-version/client-test.cjs
+      - name: Check configured public Auth and anonymous table access (read-only)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const context = {window:{}};
+          vm.runInNewContext(fs.readFileSync('public-version/config.js','utf8'),context,{timeout:1000});
+          const config=context.window.KHEZENTY_PUBLIC_CONFIG;
+          const expected='https://ulkajxnkjtmjsqetmhlx.supabase.co';
+          if(config?.url!==expected||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.publishableKey||'')){
+            throw Error('Public configuration must use only the designated independent project and a publishable key.');
+          }
+          const headers={apikey:config.publishableKey};
+          const request=(path,method='GET')=>fetch(expected+path,{method,headers,redirect:'error',signal:AbortSignal.timeout(12000)});
+          let failed=false;
+          const report=(label,pass,details)=>{
+            console.log((pass?'PASS: ':'REVIEW: ')+label+' - '+details);
+            if(!pass) failed=true;
+          };
+          try{
+            const health=await request('/auth/v1/health');
+            report('Authentication endpoint reachable',health.ok,'HTTP '+health.status);
+            const response=await request('/auth/v1/settings');
+            if(response.ok){
+              const settings=await response.json();
+              report('Email provider enabled',settings.external?.email===true,'external.email='+String(settings.external?.email));
+              report('Email confirmation required',settings.mailer_autoconfirm===false,'mailer_autoconfirm='+String(settings.mailer_autoconfirm));
+              console.log('Signup disabled setting: '+String(settings.disable_signup));
+            }else report('Authentication settings reachable',false,'HTTP '+response.status);
+            for(const [table,column] of [['kp_profiles','user_id'],['kp_cashboxes','id'],['kp_cash_transactions','id'],['kp_cash_audit_log','id']]){
+              // HEAD with zero limit returns no user rows; expect table privilege denial.
+              const r=await request('/rest/v1/'+table+'?select='+column+'&limit=0','HEAD');
+              report('Anonymous access denied for '+table,[401,403].includes(r.status),'HTTP '+r.status);
+            }
+          }catch(e){report('Read-only requests',false,e?.name||'request failure');}
+          console.log('This check does not prove authenticated account isolation, delivery of confirmation email, SMTP, or redirect settings. It creates no users and writes no database rows.');
+          if(failed)process.exitCode=1;
+          NODE
