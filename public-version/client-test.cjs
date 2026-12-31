@@ -7,11 +7,11 @@ const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const app=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const oldURL='https://ornjkxqrxuvkubmwamsb.supabase.co';
 const dummyConfig={enabled:true,signupEnabled:true,url:'https://ulkajxnkjtmjsqetmhlx.supabase.co',publishableKey:'sb_publishable_mockonly'};
-function makeContext(config,signupSession=null){
- const nodes=new Map(),calls=[],u={id:'test-user',email:'test@example.invalid'};
+function makeContext(config,signupSession=null,href='https://example.invalid/public-version/',initialSession=null){
+ let authEvent;const nodes=new Map(),calls=[],u={id:'test-user',email:'test@example.invalid'};
  const get=id=>{
   if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',hidden:false,disabled:false,listeners:{},
-   classList:{add(){},remove(){},toggle(){}},addEventListener(type,fn){this.listeners[type]=fn},querySelectorAll(){return[]},removeAttribute(){},close(){}});
+   type:'password',attributes:{},setAttribute(k,v){this.attributes[k]=v},checkValidity(){return this.value.includes('@')},reportValidity(){},classList:{add(){},remove(){},toggle(){}},addEventListener(type,fn){this.listeners[type]=fn},querySelectorAll(){return[]},removeAttribute(){},close(){}});
   return nodes.get(id);
  };
  const query=(table)=>{const obj={
@@ -20,18 +20,21 @@ function makeContext(config,signupSession=null){
   maybeSingle(){return Promise.resolve({data:{user_id:u.id,company_id:u.id,role:'manager'},error:null})}
  };return obj};
  const mockDb={ auth:{
-  onAuthStateChange(){},getSession:async()=>({data:{session:null},error:null}),
+  onAuthStateChange(fn){authEvent=fn},getSession:async()=>({data:{session:initialSession},error:null}),
+  resetPasswordForEmail:async(email,opts)=>{calls.push(['recover',email,opts]);return {data:{},error:null}},
+  updateUser:async(data)=>{calls.push(['update',data]);return {data:{user:u},error:null}},
+  signOut:async(opts)=>{calls.push(['signout',opts]);authEvent('SIGNED_OUT',null);return {data:null,error:null}},
   signUp:async data=>{calls.push(['signup',data]);return{data:{user:u,session:signupSession},error:null}},
   signInWithPassword:async data=>{calls.push(['login',data]);return{data:{user:u},error:null}}
  },rpc:async(name,p)=>{calls.push(['rpc',name,p]);return{data:null,error:null}},from:table=>{calls.push(['from',table]);return query(table)}};
  const window={KHEZENTY_PUBLIC_CONFIG:config,
   supabase:{createClient:(url,key,opts)=>{calls.push(['client',url,key,opts]);return mockDb}},addEventListener(){}};
  const ctx=vm.createContext({window,document:{getElementById:get,querySelectorAll(){return[]},addEventListener(){},body:{classList:{remove(){}}}},
-  location:{href:'https://example.invalid/public-version/',protocol:'https:'},navigator:{onLine:true},
-  console,URL,Date,Intl,Map,Set,TextEncoder,AbortController,
+  location:{href,protocol:'https:'},navigator:{onLine:true},
+  console,URL,URLSearchParams,Date,Intl,Map,Set,TextEncoder,AbortController,
   setInterval(){},setTimeout(){},clearTimeout(){},localStorage:{getItem(){return null},setItem(){}},confirm:()=>true});
  vm.runInContext(app,ctx);
- return {ctx,calls,get,run:code=>vm.runInContext(code,ctx)};
+ return {ctx,calls,get,mockDb,emit:(event,session)=>authEvent(event,session),run:code=>vm.runInContext(code,ctx)};
 }
 (async()=>{
  for(const c of [{},{...dummyConfig,enabled:false},{...dummyConfig,url:oldURL},{...dummyConfig,url:'https://wrongproject.supabase.co'},{...dummyConfig,publishableKey:'sb_secret_mock'}]){
@@ -50,6 +53,43 @@ function makeContext(config,signupSession=null){
  await loginOnly.get('loginForm').listeners.submit({preventDefault(){}});
  assert.equal(loginOnly.calls.filter(x=>x[0]==='signup').length,0);
  console.log('PASS: login-only mode blocks signup handler and refuses unrelated Supabase projects.');
+ const a=makeContext({...dummyConfig,signupEnabled:false});
+ const submitAuth=ctx=>ctx.get('loginForm').listeners.submit({preventDefault(){}});
+ a.get('password').value='mock password with spaces';
+ a.get('passwordEye').listeners.click();
+ assert.equal(a.get('password').type,'text');assert.equal(a.get('passwordEye').attributes['aria-pressed'],'true');
+ assert.equal(a.get('password').value,'mock password with spaces');
+ a.get('passwordEye').listeners.click();assert.equal(a.get('password').type,'password');
+ a.get('email').value='';
+ await a.get('forgotPassword').listeners.click();assert(!a.calls.some(c=>c[0]==='recover'));
+ a.get('email').value='test@example.invalid';
+ await a.get('forgotPassword').listeners.click();
+ assert.equal(a.calls.find(c=>c[0]==='recover')[1],'test@example.invalid');
+ assert.equal(a.calls.find(c=>c[0]==='recover')[2].redirectTo,'https://example.invalid/public-version/');
+ assert.equal(a.get('password').value,'');assert.match(a.get('authNotice').textContent,/إذا كان البريد/);
+ a.mockDb.auth.signInWithPassword=async()=>({error:{code:'invalid_credentials',message:'Invalid login credentials'}});
+ a.get('password').value='wrong';await submitAuth(a);assert.match(a.get('authMessage').textContent,/غير صحيحة/);
+ const session={user:{id:'test-user',email:'test@example.invalid'}};
+ const expired=makeContext(dummyConfig,'','https://example.invalid/public-version/#error_code=otp_expired',session);
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(expired.get('loginBtn').disabled,true);
+ assert(!expired.calls.some(c=>c[0]==='rpc'||c[0]==='from'));
+ const recovery=makeContext(dummyConfig,null,'https://example.invalid/public-version/#type=recovery',session);
+ recovery.emit('PASSWORD_RECOVERY',session);
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(recovery.get('authTitle').textContent,'تعيين كلمة مرور جديدة');
+ assert.equal(recovery.get('email').disabled,true);
+ assert(!recovery.calls.some(c=>c[0]==='rpc'||c[0]==='from'));
+ recovery.get('password').value='mock-new-password';recovery.get('passwordConfirm').value='mismatch';
+ await submitAuth(recovery);assert(!recovery.calls.some(c=>c[0]==='update'));
+ recovery.get('passwordConfirm').value='mock-new-password';
+ await submitAuth(recovery);
+ assert.equal(recovery.calls.find(c=>c[0]==='update')[1].password,'mock-new-password');
+ assert.equal(recovery.calls.find(c=>c[0]==='signout')[1].scope,'local');
+ assert.equal(recovery.get('authTitle').textContent,'تسجيل الدخول');
+ assert.match(recovery.get('authNotice').textContent,/تم تغيير/);
+ assert(!recovery.calls.some(c=>c[0]==='rpc'||c[0]==='from'));
+ console.log('PASS: password eye, generic recovery request, invalid credentials, expired link, confirmed recovery with no ledger access.');
  const t=makeContext(dummyConfig);
  assert.equal(t.calls[0][0],'client');
  assert.match(t.calls[0][3].auth.storageKey,/khezenty-public-v6-auth/);

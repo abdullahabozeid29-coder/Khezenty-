@@ -86,6 +86,7 @@ body.export-open{overflow:hidden}
  .paper-sign{margin-top:35px}
 }
 
+.password-control{position:relative;display:flex;align-items:center;direction:ltr}.password-control input{direction:ltr;text-align:right;padding-left:54px;min-height:48px}.password-eye{position:absolute;left:2px;top:2px;bottom:2px;width:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:transparent;color:var(--blue)}.password-eye .eye-slash{display:none}.password-eye[aria-pressed="true"] .eye-slash{display:block}.forgot-password{background:transparent;color:var(--blue);min-height:44px;width:100%;font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:5px 0}
 </style>
 </head>
 <body>
@@ -101,9 +102,10 @@ body.export-open{overflow:hidden}
       <h2 id="authTitle">تسجيل الدخول</h2>
       <p class="muted" id="authLead">ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.</p>
       <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" required placeholder="name@example.com"></div>
-      <div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div>
-      <div class="field" id="confirmationField" hidden><label for="passwordConfirm">تأكيد كلمة المرور</label><input id="passwordConfirm" type="password" autocomplete="new-password" minlength="8" disabled></div>
+      <div class="field"><label for="password" id="passwordLabel">كلمة المرور</label><div class="password-control"><input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button type="button" class="password-eye" id="passwordEye" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></div></div>
+      <div class="field" id="confirmationField" hidden><label for="passwordConfirm">تأكيد كلمة المرور</label><div class="password-control"><input id="passwordConfirm" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="8" disabled><button type="button" class="password-eye" id="confirmEye" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></div></div>
       <button class="btn" id="loginBtn" type="submit">تسجيل الدخول</button>
+      <button class="forgot-password" id="forgotPassword" type="button">نسيت كلمة المرور؟</button>
       <button class="btn secondary" id="signupToggle" type="button">إنشاء حساب جديد</button>
       <div id="authNotice" class="message hidden" role="status" style="background:#ebf8f2;color:#13775b;border-radius:9px;padding:10px;line-height:1.7"></div>
       <div id="authMessage" class="message error hidden" role="alert"></div>
@@ -172,6 +174,9 @@ const configured=publicConfig.enabled===true &&
   /^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_KEY);
 const signupEnabled=configured&&publicConfig.signupEnabled===true;
 const setupMessage='النسخة العامة قيد الاختبار. التسجيل متوقف مؤقتًا لحين اكتمال اختبارات الحسابات.';
+// Capture the recovery callback before Supabase consumes the URL fragment.
+const callbackUrl=new URL(location.href),callbackHash=new URLSearchParams(callbackUrl.hash.slice(1));
+let recoveryPending=callbackHash.get('type')==='recovery'||callbackHash.has('error')||callbackHash.has('error_code')||callbackUrl.searchParams.has('error'),recoveryMode=false,recoveryAuthorized=false;
 let db=null;
 if(configured)try{db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:'khezenty-public-v6-auth-'+new URL(SUPABASE_URL).hostname}})||null}catch(e){console.error('Public Supabase initialization failed',e)}
 const $=id=>document.getElementById(id);
@@ -204,6 +209,18 @@ function failMessage(e){
  }
  return message;
 }
+function authFailMessage(e){
+ const code=String(e?.code||''),msg=String(e?.message||'');
+ if(code==='invalid_credentials'||/invalid login credentials/i.test(msg))return 'البريد الإلكتروني أو كلمة المرور غير صحيحة لهذا الحساب في النسخة العامة. تأكد منهما أو استخدم «نسيت كلمة المرور؟».';
+ if(code==='email_not_confirmed'||/email not confirmed/i.test(msg))return 'البريد الإلكتروني غير مؤكد. راجع رسالة التأكيد.';
+ if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||e?.status===429)return 'طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.';
+ if(code==='same_password')return 'اختر كلمة مرور جديدة مختلفة عن السابقة.';
+ if(code==='weak_password')return 'كلمة المرور لا تحقق شروط الأمان. جرّب كلمة مرور أقوى.';
+ if(code==='otp_expired'||code==='session_not_found')return 'رابط الاستعادة منتهي أو غير صالح. اطلب رابطًا جديدًا.';
+ if(/invalid api key|invalid jwt/i.test(msg))return 'تعذر التحقق من إعدادات الاتصال بخادم النسخة العامة. راجع المسؤول.';
+ if(/failed to fetch|networkerror|network request failed|load failed|authretryablefetcherror/i.test(msg)||e?.name==='AuthRetryableFetchError')return failMessage(e);
+ return 'تعذر إتمام العملية. حاول مجددًا أو راجع إعدادات البريد والاتصال.';
+}
 function showAuthError(msg){$('authMessage').textContent=msg;$('authMessage').classList.remove('hidden')}
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),5000)}
 function status(msg,warn=false){$('syncStatus').textContent=msg;$('syncStatus').classList.toggle('warn',warn)}
@@ -219,7 +236,7 @@ function clearSession(){
  closeExport();
   epoch++;refreshing=false;mutating=false;ready=false;user=null;profile=null;boxes=[];transactions=[];audits=[];view='home';walletFilter='all';typeFilter='all';reportWallet='all';search='';lastError='';
   month=today().slice(0,7);fromDate=month+'-01';toDate=today();
-  closeDialog();$('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');$('content').innerHTML='';$('password').value='';$('passwordConfirm').value='';
+  closeDialog();$('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');$('content').innerHTML='';$('password').value='';$('passwordConfirm').value='';hidePasswords();
 }
 async function unwrap(p){const r=await p;if(r.error)throw r.error;return r.data}
 async function fetchAll(makeQuery){
@@ -927,44 +944,84 @@ function printPreview(){
 }
 
 let signupMode=false,authBusy=false;
-function setAuthMode(signup){
- signupMode=Boolean(signup&&signupEnabled);signup=signupMode;
- $('authTitle').textContent=signup?'إنشاء حساب جديد':'تسجيل الدخول';
- $('authLead').textContent=signup?'سجّل ببريدك الخاص، وبعد التأكيد تبدأ بثلاث خزن فارغة.':signupEnabled?'ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.':'نسخة اختبار للحسابات المؤكدة فقط. لا تستخدم بيانات مالية فعلية قبل اكتمال الاختبار.';
- $('loginBtn').textContent=signup?'إنشاء الحساب':'تسجيل الدخول';
+function setPasswordShown(inputId,buttonId,shown){
+ const input=$(inputId),button=$(buttonId);
+ input.type=shown?'text':'password';
+ const label=(shown?'إخفاء ':'إظهار ')+(inputId==='passwordConfirm'?'تأكيد كلمة المرور':'كلمة المرور');
+ button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(shown));button.title=label;
+}
+function hidePasswords(){setPasswordShown('password','passwordEye',false);setPasswordShown('passwordConfirm','confirmEye',false)}
+for(const [inputId,buttonId] of [['password','passwordEye'],['passwordConfirm','confirmEye']]){
+ $(buttonId).addEventListener('click',()=>setPasswordShown(inputId,buttonId,$(inputId).type!=='text'));
+}
+function authControls(){
+ $('loginBtn').disabled=!db||authBusy||(recoveryPending&&!recoveryAuthorized);
+ $('signupToggle').disabled=!db||!signupEnabled||authBusy||recoveryPending;
+ $('forgotPassword').disabled=!db||authBusy;
+ $('forgotPassword').hidden=signupMode||recoveryMode;
+}
+function setAuthMode(signup,recover=false){
+ recoveryMode=Boolean(recover&&recoveryAuthorized);
+ signupMode=Boolean(signup&&signupEnabled&&!recoveryPending);signup=signupMode;
+ $('authTitle').textContent=recoveryMode?'تعيين كلمة مرور جديدة':signup?'إنشاء حساب جديد':'تسجيل الدخول';
+ $('authLead').textContent=recoveryMode?'اكتب كلمة مرور جديدة ثم أكدها لتسجيل الدخول من جديد.':signup?'سجّل ببريدك الخاص، وبعد التأكيد تبدأ بثلاث خزن فارغة.':signupEnabled?'ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.':'نسخة اختبار للحسابات المؤكدة فقط. لا تستخدم بيانات مالية فعلية قبل اكتمال الاختبار.';
+ $('passwordLabel').textContent=recoveryMode?'كلمة المرور الجديدة':'كلمة المرور';
+ $('loginBtn').textContent=recoveryMode?'حفظ كلمة المرور الجديدة':signup?'إنشاء الحساب':'تسجيل الدخول';
  $('signupToggle').textContent=signup?'لدي حساب بالفعل':signupEnabled?'إنشاء حساب جديد':'إنشاء الحسابات متوقف مؤقتًا';
- $('signupToggle').disabled=!signupEnabled;
- $('confirmationField').hidden=!signup;
- $('passwordConfirm').disabled=!signup;$('passwordConfirm').required=signup;
- $('password').autocomplete=signup?'new-password':'current-password';
- $('password').minLength=signup?8:0;
- $('password').value='';$('passwordConfirm').value='';
- $('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
+ $('signupToggle').hidden=recoveryMode;
+ $('email').disabled=recoveryMode;
+ $('confirmationField').hidden=!(signup||recoveryMode);
+ $('passwordConfirm').disabled=!(signup||recoveryMode);$('passwordConfirm').required=signup||recoveryMode;
+ $('password').autocomplete=signup||recoveryMode?'new-password':'current-password';
+ $('password').minLength=signup||recoveryMode?8:0;
+ $('password').value='';$('passwordConfirm').value='';hidePasswords();
+ $('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');authControls();
 }
-function showAuthNotice(message){
- $('authNotice').textContent=message;$('authNotice').classList.remove('hidden');
+function showAuthNotice(message){$('authNotice').textContent=message;$('authNotice').classList.remove('hidden')}
+function recoveryFailed(){
+ recoveryPending=true;recoveryAuthorized=false;setAuthMode(false);
+ showAuthError('رابط الاستعادة منتهي أو غير صالح. اكتب بريدك واضغط «نسيت كلمة المرور؟» لطلب رابط جديد، أو أعد فتح رابط التطبيق.');
 }
-$('signupToggle').addEventListener('click',()=>{if(signupEnabled&&!authBusy)setAuthMode(!signupMode)});
+$('signupToggle').addEventListener('click',()=>{if(signupEnabled&&!authBusy&&!recoveryPending)setAuthMode(!signupMode)});
+$('forgotPassword').addEventListener('click',async()=>{
+ if(!db||authBusy||signupMode||recoveryMode)return;
+ const field=$('email'),email=field.value.trim();
+ if(!email||!field.checkValidity()){field.reportValidity();return;}
+ authBusy=true;authControls();$('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
+ $('password').value='';$('passwordConfirm').value='';hidePasswords();
+ try{
+  await unwrap(db.auth.resetPasswordForEmail(email,{redirectTo:new URL('./',location.href).href}));
+  showAuthNotice('إذا كان البريد مسجلًا ويمكن إرسال الرسائل إليه، ستصلك رسالة لاستعادة كلمة المرور. راجع البريد الوارد والرسائل غير المرغوب فيها.');
+ }catch(e){showAuthError(authFailMessage(e))}
+ finally{authBusy=false;authControls()}
+});
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy)return;
  if(!db)return showAuthError(configured?'تعذر تحميل مكتبة الاتصال. أعد تحميل الصفحة.':setupMessage);
  if(signupMode&&!signupEnabled)return showAuthError('إنشاء الحسابات العامة غير متاح أثناء الاختبار.');
+ if(recoveryPending&&!recoveryAuthorized)return recoveryFailed();
  const email=$('email').value.trim(),password=$('password').value;
- if(signupMode&&(password.length<8||password!==$('passwordConfirm').value))return showAuthError('كلمة المرور يجب ألا تقل عن ٨ أحرف، والتأكيد يجب أن يطابقها.');
- authBusy=true;$('loginBtn').disabled=true;$('signupToggle').disabled=true;
- $('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
+ if((signupMode||recoveryMode)&&(password.length<8||password!==$('passwordConfirm').value))return showAuthError('كلمة المرور يجب ألا تقل عن ٨ أحرف، والتأكيد يجب أن يطابقها.');
+ authBusy=true;authControls();$('authMessage').classList.add('hidden');$('authNotice').classList.add('hidden');
  try{
-  if(signupMode){
+  if(recoveryMode){
+   if(!recoveryAuthorized)throw new Error('Recovery session required');
+   await unwrap(db.auth.updateUser({password}));
+   $('password').value='';$('passwordConfirm').value='';hidePasswords();
+   await unwrap(db.auth.signOut({scope:'local'}));
+   recoveryPending=false;recoveryAuthorized=false;setAuthMode(false);
+   showAuthNotice('تم تغيير كلمة المرور. سجّل الدخول باستخدام كلمة المرور الجديدة.');
+  }else if(signupMode){
    const r=await unwrap(db.auth.signUp({email,password,options:{emailRedirectTo:new URL('./',location.href).href}}));
    setAuthMode(false);
    if(r.session&&r.user){await begin(r.user)}
    else showAuthNotice('إذا كان البريد صالحًا ومتاحًا للتسجيل، ستصلك رسالة لتأكيده. بعد التأكيد، سجّل الدخول هنا.');
   }else{
    const r=await unwrap(db.auth.signInWithPassword({email,password}));
-   $('password').value='';await begin(r.user);
+   $('password').value='';hidePasswords();await begin(r.user);
   }
- }catch(e){showAuthError(failMessage(e))}
- finally{authBusy=false;$('loginBtn').disabled=false;$('signupToggle').disabled=!signupEnabled}
+ }catch(e){showAuthError(authFailMessage(e))}
+ finally{authBusy=false;authControls()}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='passwordForm'){e.preventDefault();submitPassword(e.target)}else if(e.target.id==='boxForm'){e.preventDefault();submitBox(e.target)}else if(e.target.id==='txForm'){e.preventDefault();submitTx(e.target)}});
 document.addEventListener('click',async e=>{
@@ -1018,11 +1075,20 @@ document.addEventListener('change',e=>{
 $('dialog').addEventListener('cancel',e=>{if(mutating)e.preventDefault();else $('passwordForm')?.reset()});
 if(db){
  setAuthMode(false);
- db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')clearSession();else if(event==='SIGNED_IN'&&session?.user&&!authBusy&&user?.id!==session.user.id){setTimeout(()=>{if(!authBusy&&user?.id!==session.user.id)begin(session.user)},0)}});
- db.auth.getSession().then(async({data,error})=>{if(error)showAuthError(failMessage(error));else if(data.session&&!authBusy)await begin(data.session.user)}).catch(e=>showAuthError(failMessage(e)));
+ db.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'&&session?.user){
+   recoveryPending=true;recoveryAuthorized=true;clearSession();$('email').value=session.user.email||'';setAuthMode(false,true);return;
+  }
+  if(event==='SIGNED_OUT'){clearSession();if(recoveryPending&&!authBusy)recoveryFailed();return;}
+  if(!recoveryPending&&event==='SIGNED_IN'&&session?.user&&!authBusy&&user?.id!==session.user.id){setTimeout(()=>{if(!recoveryPending&&!authBusy&&user?.id!==session.user.id)begin(session.user)},0)}
+ });
+ db.auth.getSession().then(async({data,error})=>{
+  if(recoveryPending){if(!recoveryAuthorized)recoveryFailed();return;}
+  if(error)showAuthError(authFailMessage(error));else if(data.session&&!authBusy)await begin(data.session.user);
+ }).catch(e=>{if(recoveryPending)recoveryFailed();else showAuthError(authFailMessage(e))});
  setInterval(()=>{if(user&&ready&&!mutating&&!refreshing&&!$('dialog').open&&$('exportPanel').hidden&&!document.hidden)refresh({audit:view==='audit'})},30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&ready&&!mutating&&!$('dialog').open&&$('exportPanel').hidden)refresh({audit:view==='audit'})});
-}else{showAuthError(configured?'تعذر تحميل مكتبة Supabase. يلزم اتصال بالإنترنت.':setupMessage);$('loginBtn').disabled=true;$('signupToggle').disabled=true;}
+}else{showAuthError(configured?'تعذر تحميل مكتبة Supabase. يلزم اتصال بالإنترنت.':setupMessage);$('loginBtn').disabled=true;$('signupToggle').disabled=true;$('forgotPassword').disabled=true;hidePasswords();}
 
 const checkButton=document.getElementById('connectionCheck');
 const checkStatus=document.getElementById('connectionStatus');
