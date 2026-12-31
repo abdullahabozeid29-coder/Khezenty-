@@ -6,7 +6,7 @@ const path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const app=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const oldURL='https://ornjkxqrxuvkubmwamsb.supabase.co';
-const dummyConfig={enabled:true,url:'https://testproject.supabase.co',publishableKey:'sb_publishable_mockonly'};
+const dummyConfig={enabled:true,signupEnabled:true,url:'https://ulkajxnkjtmjsqetmhlx.supabase.co',publishableKey:'sb_publishable_mockonly'};
 function makeContext(config,signupSession=null){
  const nodes=new Map(),calls=[],u={id:'test-user',email:'test@example.invalid'};
  const get=id=>{
@@ -34,12 +34,22 @@ function makeContext(config,signupSession=null){
  return {ctx,calls,get,run:code=>vm.runInContext(code,ctx)};
 }
 (async()=>{
- for(const c of [{},{...dummyConfig,enabled:false},{...dummyConfig,url:oldURL},{...dummyConfig,publishableKey:'sb_secret_mock'}]){
+ for(const c of [{},{...dummyConfig,enabled:false},{...dummyConfig,url:oldURL},{...dummyConfig,url:'https://wrongproject.supabase.co'},{...dummyConfig,publishableKey:'sb_secret_mock'}]){
   const t=makeContext(c);
   assert.equal(t.calls.length,0);
   assert.equal(t.get('loginBtn').disabled,true);
   assert.equal(t.get('signupToggle').disabled,true);
  }
+ const loginOnly=makeContext({...dummyConfig,signupEnabled:false});
+ assert.equal(loginOnly.calls[0][0],'client');
+ assert.equal(loginOnly.get('loginBtn').disabled,false);
+ assert.equal(loginOnly.get('signupToggle').disabled,true);
+ loginOnly.get('signupToggle').listeners.click();
+ assert.equal(loginOnly.get('authTitle').textContent,'تسجيل الدخول');
+ loginOnly.run('signupMode=true');
+ await loginOnly.get('loginForm').listeners.submit({preventDefault(){}});
+ assert.equal(loginOnly.calls.filter(x=>x[0]==='signup').length,0);
+ console.log('PASS: login-only mode blocks signup handler and refuses unrelated Supabase projects.');
  const t=makeContext(dummyConfig);
  assert.equal(t.calls[0][0],'client');
  assert.match(t.calls[0][3].auth.storageKey,/khezenty-public-v6-auth/);

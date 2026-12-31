@@ -168,10 +168,10 @@ const publicConfig=window.KHEZENTY_PUBLIC_CONFIG||{};
 const SUPABASE_URL=String(publicConfig.url||'').trim().replace(/\/$/,'');
 const SUPABASE_KEY=String(publicConfig.publishableKey||'').trim();
 const configured=publicConfig.enabled===true &&
-  /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(SUPABASE_URL) &&
-  SUPABASE_URL!=='https://ornjkxqrxuvkubmwamsb.supabase.co' &&
+  SUPABASE_URL==='https://ulkajxnkjtmjsqetmhlx.supabase.co' &&
   /^sb_publishable_[A-Za-z0-9_-]+$/.test(SUPABASE_KEY);
-const setupMessage='النسخة العامة قيد التجهيز. سيتم فتح التسجيل بعد ربط قاعدة بيانات مستقلة واختبارها.';
+const signupEnabled=configured&&publicConfig.signupEnabled===true;
+const setupMessage='النسخة العامة قيد الاختبار. التسجيل متوقف مؤقتًا لحين اكتمال اختبارات الحسابات.';
 let db=null;
 if(configured)try{db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:'khezenty-public-v6-auth-'+new URL(SUPABASE_URL).hostname}})||null}catch(e){console.error('Public Supabase initialization failed',e)}
 const $=id=>document.getElementById(id);
@@ -928,11 +928,12 @@ function printPreview(){
 
 let signupMode=false,authBusy=false;
 function setAuthMode(signup){
- signupMode=signup;
+ signupMode=Boolean(signup&&signupEnabled);signup=signupMode;
  $('authTitle').textContent=signup?'إنشاء حساب جديد':'تسجيل الدخول';
- $('authLead').textContent=signup?'سجّل ببريدك الخاص، وبعد التأكيد تبدأ بثلاث خزن فارغة.':'ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.';
+ $('authLead').textContent=signup?'سجّل ببريدك الخاص، وبعد التأكيد تبدأ بثلاث خزن فارغة.':signupEnabled?'ادخل إلى حسابك في النسخة العامة أو أنشئ حسابًا جديدًا.':'نسخة اختبار للحسابات المؤكدة فقط. لا تستخدم بيانات مالية فعلية قبل اكتمال الاختبار.';
  $('loginBtn').textContent=signup?'إنشاء الحساب':'تسجيل الدخول';
- $('signupToggle').textContent=signup?'لدي حساب بالفعل':'إنشاء حساب جديد';
+ $('signupToggle').textContent=signup?'لدي حساب بالفعل':signupEnabled?'إنشاء حساب جديد':'إنشاء الحسابات متوقف مؤقتًا';
+ $('signupToggle').disabled=!signupEnabled;
  $('confirmationField').hidden=!signup;
  $('passwordConfirm').disabled=!signup;$('passwordConfirm').required=signup;
  $('password').autocomplete=signup?'new-password':'current-password';
@@ -943,10 +944,11 @@ function setAuthMode(signup){
 function showAuthNotice(message){
  $('authNotice').textContent=message;$('authNotice').classList.remove('hidden');
 }
-$('signupToggle').addEventListener('click',()=>{if(!authBusy)setAuthMode(!signupMode)});
+$('signupToggle').addEventListener('click',()=>{if(signupEnabled&&!authBusy)setAuthMode(!signupMode)});
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy)return;
  if(!db)return showAuthError(configured?'تعذر تحميل مكتبة الاتصال. أعد تحميل الصفحة.':setupMessage);
+ if(signupMode&&!signupEnabled)return showAuthError('إنشاء الحسابات العامة غير متاح أثناء الاختبار.');
  const email=$('email').value.trim(),password=$('password').value;
  if(signupMode&&(password.length<8||password!==$('passwordConfirm').value))return showAuthError('كلمة المرور يجب ألا تقل عن ٨ أحرف، والتأكيد يجب أن يطابقها.');
  authBusy=true;$('loginBtn').disabled=true;$('signupToggle').disabled=true;
@@ -962,7 +964,7 @@ $('loginForm').addEventListener('submit',async e=>{
    $('password').value='';await begin(r.user);
   }
  }catch(e){showAuthError(failMessage(e))}
- finally{authBusy=false;$('loginBtn').disabled=false;$('signupToggle').disabled=false}
+ finally{authBusy=false;$('loginBtn').disabled=false;$('signupToggle').disabled=!signupEnabled}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='passwordForm'){e.preventDefault();submitPassword(e.target)}else if(e.target.id==='boxForm'){e.preventDefault();submitBox(e.target)}else if(e.target.id==='txForm'){e.preventDefault();submitTx(e.target)}});
 document.addEventListener('click',async e=>{
@@ -1015,6 +1017,7 @@ document.addEventListener('change',e=>{
 });
 $('dialog').addEventListener('cancel',e=>{if(mutating)e.preventDefault();else $('passwordForm')?.reset()});
 if(db){
+ setAuthMode(false);
  db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')clearSession();else if(event==='SIGNED_IN'&&session?.user&&!authBusy&&user?.id!==session.user.id){setTimeout(()=>{if(!authBusy&&user?.id!==session.user.id)begin(session.user)},0)}});
  db.auth.getSession().then(async({data,error})=>{if(error)showAuthError(failMessage(error));else if(data.session&&!authBusy)await begin(data.session.user)}).catch(e=>showAuthError(failMessage(e)));
  setInterval(()=>{if(user&&ready&&!mutating&&!refreshing&&!$('dialog').open&&$('exportPanel').hidden&&!document.hidden)refresh({audit:view==='audit'})},30000);
