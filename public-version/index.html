@@ -129,6 +129,7 @@ body.export-open{overflow:hidden}
     <button data-view="accounting"><span>≣</span>الحسابات</button>
     <button data-action="sweep"><span>⇄</span>ترحيل يومي</button>
     <button data-view="audit" class="manager-only"><span>≡</span>المراجعة</button>
+    <button data-view="requests" class="owner-only" hidden><span>✓</span>طلبات التسجيل</button>
     <button data-view="settings"><span>⚙</span>الإعدادات</button>
   </nav>
   <div class="side-end">خزينتي • EGP<br>النسخة العامة المستقلة</div>
@@ -197,7 +198,7 @@ const net=rows=>rows.reduce((s,t)=>s+(t.type==='income'?1:-1)*amount(t),0);
 const business=(rows,type)=>rows.filter(t=>!isTransfer(t)&&t.type===type).reduce((s,t)=>s+amount(t),0);
 const transferTotal=rows=>rows.filter(t=>isTransfer(t)&&t.type==='expense').reduce((s,t)=>s+amount(t),0);
 const sortRows=rows=>[...rows].sort((a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date))||String(b.created_at||'').localeCompare(String(a.created_at||''))||String(b.id).localeCompare(String(a.id)));
-let user=null,profile=null,boxes=[],transactions=[],audits=[],view='home',month=today().slice(0,7),walletFilter='all',typeFilter='all',search='',fromDate=month+'-01',toDate=today(),reportWallet='all',refreshing=false,mutating=false,ready=false,toastTimer,epoch=0,lastError='';
+let user=null,profile=null,boxes=[],transactions=[],audits=[],isAppOwner=false,view='home',month=today().slice(0,7),walletFilter='all',typeFilter='all',search='',fromDate=month+'-01',toDate=today(),reportWallet='all',refreshing=false,mutating=false,ready=false,toastTimer,epoch=0,lastError='';
 const boxName=id=>boxes.find(b=>b.id===id)?.name||'خزينة غير متاحة';
 const rowsFor=id=>transactions.filter(t=>t.cashbox_id===id);
 const balance=id=>net(rowsFor(id));
@@ -234,6 +235,7 @@ function revealApp(){
   $('userLabel').textContent=user.email||profile?.display_name||'المستخدم';
   $('roleLabel').textContent=isManager()?'مدير النظام':'مدخل بيانات';
   document.querySelectorAll('.manager-only').forEach(e=>e.hidden=!isManager());
+  document.querySelectorAll('.owner-only').forEach(e=>e.hidden=!isAppOwner);
 }
 function clearSession(){
  closeExport();
@@ -287,7 +289,17 @@ async function begin(u){
   if(!u)return;
   if(user&&u.id!==user.id)clearSession();
   if(user?.id===u.id&&ready)return;
-  epoch++;user=u;ready=false;profile=null;refreshing=false;await refresh();
+  epoch++;user=u;ready=false;profile=null;refreshing=false;isAppOwner=false;
+  try{
+    const status=await unwrap(db.rpc('kp_account_status'));
+    if(status!=='approved'){
+      $('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');
+      showAuthNotice(status==='pending'?'تم استلام طلبك. حسابك قيد مراجعة مالك التطبيق، ولن تتمكن من الدخول قبل الموافقة.':status==='rejected'?'لم تتم الموافقة على طلب هذا الحساب. تواصل مع مالك التطبيق.':status==='confirm_email'?'أكد بريدك الإلكتروني أولًا ثم سجّل الدخول.':'حالة الحساب غير معروفة. تواصل مع مالك التطبيق.');
+      return;
+    }
+    isAppOwner=await unwrap(db.rpc('kp_is_app_owner'))===true;
+    await refresh();
+  }catch(e){$('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');showAuthError(authFailMessage(e))}
 }
 async function fetchAudit(){
   if(!isManager())return;
@@ -589,16 +601,26 @@ function settings(){
  return pageHead('الإعدادات','الاتصال بالحساب وإدارة نسخ التقارير.')+'<section class="panel">'+rowHead('حساب الشركة')+
  '<div class="setting-row"><div><b>البريد الإلكتروني</b><p class="muted">'+esc(user.email)+'</p></div><span>'+esc(profile.role==='manager'?'مدير':'مدخل بيانات')+'</span></div><div class="setting-row"><div><b>كلمة المرور</b><p class="muted">تغيير كلمة مرور حسابك الحالي.</p></div>'+btn('تغيير كلمة المرور','change-password','secondary')+'</div><div class="setting-row"><div><b>المشروع السحابي</b><p class="muted">khezenty-public • Supabase</p></div><span>'+ (lastError?'غير متزامن':'متصل')+'</span></div><div class="setting-row"><div><b>تصدير جميع الحركات</b><p class="muted">CSV مناسب للفتح في Excel.</p></div>'+btn('تحميل','export-all','secondary')+'</div><div class="setting-row"><div><b>نسخة بيانات للقراءة والاحتفاظ</b><p class="muted">JSON للخزن والحركات التي يمكنك الوصول إليها. لا يستبدل النسخ الاحتياطي الكامل لقاعدة البيانات.</p></div>'+btn('تحميل','backup','secondary')+'</div></section><section class="panel">'+rowHead('المزامنة')+'<p class="muted">يتم تحديث بيانات الشركة تلقائيًا كل ٣٠ ثانية أثناء فتح البرنامج، وبعد عمليات الحفظ. عند العمل على أكثر من جهاز، استخدم حسابك الحالي في كل جهاز. لا يتم حفظ حركات جديدة دون اتصال. هذا الحساب مستقل ولا يرى بيانات أي حساب آخر.</p></section>';
 }
+async function registrationRequests(){
+ if(!isAppOwner)return '<section class="panel">غير مصرح.</section>';
+ try{
+  const rows=await unwrap(db.rpc('kp_owner_list_requests'));
+  if(!rows.length)return '<section class="panel">'+empty('لا توجد طلبات تسجيل','ستظهر هنا طلبات المستخدمين بعد تأكيد بريدهم.')+'</section>';
+  return '<section class="panel">'+rowHead('طلبات التسجيل','<button class="btn secondary sm" data-action="reload-requests">تحديث</button>')+'<div class="table-wrap"><table><thead><tr><th>البريد الإلكتروني</th><th>الحالة</th><th>تاريخ الطلب</th><th>الإجراء</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.email)+'</td><td>'+({pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض'}[r.status]||esc(r.status))+'</td><td>'+new Date(r.requested_at).toLocaleString('ar-EG')+'</td><td>'+(r.status==='pending'?'<button class="btn sm" data-action="approve-request" data-id="'+esc(r.user_id)+'">موافقة</button> <button class="btn danger sm" data-action="reject-request" data-id="'+esc(r.user_id)+'">رفض</button>':'—')+'</td></tr>').join('')+'</tbody></table></div></section>';
+ }catch(e){return '<section class="panel"><div class="message error">تعذر تحميل الطلبات: '+esc(failMessage(e))+'</div></section>'}
+}
 function render(){
  if(!ready)return;
  document.querySelectorAll('#nav [data-view]').forEach(e=>e.classList.toggle('active',e.dataset.view===view));
  const warn=lastError?'<div class="message error">البيانات المعروضة قديمة: '+esc(lastError)+' — حدّث الصفحة قبل أي تعديل.</div>':'';
  $('content').innerHTML=warn+({home,wallets,transactions:transactionsPage,reports,accounting,audit,settings}[view]||home)();
+ if(view==='requests')registrationRequests().then(html=>{if(view==='requests')$('content').innerHTML=html});
  if(view==='transactions'){$('typeFilter').value=typeFilter;$('walletFilter').value=walletFilter;renderTxResults()}
  if(view==='reports')$('reportWallet').value=reportWallet;
 }
 async function go(v){
  if(v==='audit'&&!isManager())return;
+ if(v==='requests'&&!isAppOwner)return;
  if(['reports','accounting'].includes(v)&&(!fromDate||!toDate))[fromDate,toDate]=periodRange('all');
  view=v;if(v==='audit'){await fetchAudit()}render();window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -1037,6 +1059,8 @@ document.addEventListener('click',async e=>{
  switch(a){
  case 'close':if(!mutating)closeDialog();break;
  case 'refresh':await refresh({audit:true});break;
+ case 'reload-requests':if(isAppOwner)render();break;
+ case 'approve-request':case 'reject-request':if(!isAppOwner){toast('غير مصرح.');break;}try{await unwrap(db.rpc('kp_owner_review_request',{p_user_id:id,p_decision:a==='approve-request'?'approved':'rejected'}));toast(a==='approve-request'?'تمت الموافقة على الحساب.':'تم رفض الطلب.');render()}catch(e){toast(failMessage(e))}break;
  case 'change-password':passwordForm();break;
  case 'logout':try{await unwrap(db.auth.signOut());clearSession();toast('تم تسجيل الخروج.')}catch(e){toast(failMessage(e))}break;
  case 'new-box':boxForm();break;
