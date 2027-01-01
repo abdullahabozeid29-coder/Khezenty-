@@ -2,10 +2,6 @@ name: Deploy Khezenty public version safely
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/deploy-public-version.yml'
 
 permissions:
   contents: read
@@ -31,7 +27,7 @@ jobs:
       - name: Checkout reviewed public preview
         uses: actions/checkout@v4
         with:
-          ref: 12d692725fa324dfc355c708e1a864f9e6d9340f
+          ref: 4e8d97717b640cfa614a11e636602bbab96d93f2
           path: preview
           persist-credentials: false
 
@@ -45,7 +41,7 @@ jobs:
           vm.runInNewContext(fs.readFileSync('preview/public-version/config.js','utf8'),context,{timeout:1000});
           const config=context.window.KHEZENTY_PUBLIC_CONFIG;
           const expected='https://ulkajxnkjtmjsqetmhlx.supabase.co';
-          if(config?.enabled!==true||config?.signupEnabled!==false)throw Error('Expected login-only configuration.');
+          if(config?.enabled!==true||config?.signupEnabled!==true)throw Error('Expected owner-approval signup configuration.');
           if(config?.url!==expected||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.publishableKey||'')){
             throw Error('Public configuration must use only the designated independent project and a publishable key.');
           }
@@ -64,7 +60,7 @@ jobs:
               const settings=await response.json();
               report('Email provider enabled',settings.external?.email===true,'external.email='+String(settings.external?.email));
               report('Email confirmation required',settings.mailer_autoconfirm===false,'mailer_autoconfirm='+String(settings.mailer_autoconfirm));
-              report('New account signup disabled at server',settings.disable_signup===true,'disable_signup='+String(settings.disable_signup));
+              report('New account signup enabled at server',settings.disable_signup===false,'disable_signup='+String(settings.disable_signup));
             }else report('Authentication settings reachable',false,'HTTP '+response.status);
             for(const [table,column] of [['kp_profiles','user_id'],['kp_cashboxes','id'],['kp_cash_transactions','id'],['kp_cash_audit_log','id']]){
               // HEAD with zero limit returns no user rows; expect table privilege denial.
@@ -80,7 +76,9 @@ jobs:
         run: |
           node preview/public-version/client-test.cjs
           grep -Eq 'enabled:[[:space:]]*true' preview/public-version/config.js
-          grep -Eq 'signupEnabled:[[:space:]]*false' preview/public-version/config.js
+          grep -Eq 'signupEnabled:[[:space:]]*true' preview/public-version/config.js
+          grep -q 'kp_account_status' preview/public-version/index.html
+          grep -q 'kp_owner_review_request' preview/public-version/index.html
           mkdir -p output/public-version
           for file in index.html icon-192.png icon-512.png manifest.webmanifest sw.js; do
             cp "original/$file" "output/$file"
@@ -120,10 +118,10 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 12d692725fa324dfc355c708e1a864f9e6d9340f
+          ref: 4e8d97717b640cfa614a11e636602bbab96d93f2
           path: preview
           persist-credentials: false
-      - name: Confirm deployed files match reviewed originals and login-only preview
+      - name: Confirm deployed files match reviewed originals and owner-approval signup preview
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
