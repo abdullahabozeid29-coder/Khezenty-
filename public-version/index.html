@@ -291,13 +291,16 @@ async function begin(u){
   if(user?.id===u.id&&ready)return;
   epoch++;user=u;ready=false;profile=null;refreshing=false;isAppOwner=false;
   try{
-    const status=await unwrap(db.rpc('kp_account_status'));
+    let status;
+    try{status=await unwrap(db.rpc('kp_account_status'))}
+    catch(e){if(signupEnabled)throw e;status='approved'}
     if(status!=='approved'){
       $('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');
       showAuthNotice(status==='pending'?'تم استلام طلبك. حسابك قيد مراجعة مالك التطبيق، ولن تتمكن من الدخول قبل الموافقة.':status==='rejected'?'لم تتم الموافقة على طلب هذا الحساب. تواصل مع مالك التطبيق.':status==='confirm_email'?'أكد بريدك الإلكتروني أولًا ثم سجّل الدخول.':'حالة الحساب غير معروفة. تواصل مع مالك التطبيق.');
       return;
     }
-    isAppOwner=await unwrap(db.rpc('kp_is_app_owner'))===true;
+    try{isAppOwner=await unwrap(db.rpc('kp_is_app_owner'))===true}
+    catch(e){if(signupEnabled)throw e;isAppOwner=false}
     await refresh();
   }catch(e){$('shell').classList.add('hidden');$('loginPage').classList.remove('hidden');showAuthError(authFailMessage(e))}
 }
