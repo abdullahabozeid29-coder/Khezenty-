@@ -85,7 +85,12 @@ end
 $$;
 
 -- Status endpoint used by the login screen before opening the application.
-create or replace function public.kp_is_app_owner()\nreturns boolean language sql stable security definer set search_path = '' as $\n  select khezenty_public_private.is_owner();\n$;\n\ncreate or replace function public.kp_account_status()
+create or replace function public.kp_is_app_owner()
+returns boolean language sql stable security definer set search_path = '' as $
+  select khezenty_public_private.is_owner();
+$;
+
+create or replace function public.kp_account_status()
 returns text language plpgsql stable security definer set search_path = '' as $$
 declare u uuid := auth.uid(); s text;
 begin
