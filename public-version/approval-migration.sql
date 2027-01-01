@@ -157,16 +157,16 @@ create policy kp_request_read_own on public.kp_registration_requests
 for select to authenticated using (user_id=(select auth.uid()));
 drop policy if exists kp_profile_read on public.kp_profiles;
 create policy kp_profile_read on public.kp_profiles for select to authenticated
-using (user_id=(select auth.uid()) and khezenty_public_private.is_approved((select auth.uid())));
+using (user_id=(select auth.uid()) and public.kp_account_status()='approved');
 drop policy if exists kp_box_read on public.kp_cashboxes;
 create policy kp_box_read on public.kp_cashboxes for select to authenticated
-using (user_id=(select auth.uid()) and khezenty_public_private.is_approved((select auth.uid())));
+using (user_id=(select auth.uid()) and public.kp_account_status()='approved');
 drop policy if exists kp_tx_read on public.kp_cash_transactions;
 create policy kp_tx_read on public.kp_cash_transactions for select to authenticated
-using (user_id=(select auth.uid()) and khezenty_public_private.is_approved((select auth.uid())));
+using (user_id=(select auth.uid()) and public.kp_account_status()='approved');
 drop policy if exists kp_audit_read on public.kp_cash_audit_log;
 create policy kp_audit_read on public.kp_cash_audit_log for select to authenticated
-using (company_id=(select auth.uid()) and khezenty_public_private.is_approved((select auth.uid())));
+using (company_id=(select auth.uid()) and public.kp_account_status()='approved');
 
 revoke all on all functions in schema khezenty_public_private from public, anon, authenticated;
 revoke all on function public.kp_account_status(), public.kp_owner_list_requests(),
