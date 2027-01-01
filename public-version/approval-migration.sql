@@ -171,7 +171,7 @@ using (company_id=(select auth.uid()) and khezenty_public_private.is_approved((s
 revoke all on all functions in schema khezenty_public_private from public, anon, authenticated;
 revoke all on function public.kp_account_status(), public.kp_owner_list_requests(),
  public.kp_owner_review_request(uuid,text) from public, anon, authenticated;
-grant execute on function public.kp_account_status() to authenticated;
+grant execute on function public.kp_account_status(), public.kp_is_app_owner() to authenticated;
 grant execute on function public.kp_owner_list_requests(), public.kp_owner_review_request(uuid,text) to authenticated;
 -- Restore the intended grants for existing application RPCs after function privileges were tightened.
 grant execute on function public.kp_initialize(),
